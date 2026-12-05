@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ArrowRight, AlertCircle, Fingerprint
+  ArrowRight, AlertCircle, Fingerprint, Copy, Check
 } from 'lucide-react';
 import type { PasskeyType, ThemeMode } from './lockTypes';
 import type { OSPlatform } from './types';
 import { ReposeLogo } from './ReposeLogo';
 import { OSTitlebar } from './OSTitlebar';
+import { CustomToggle } from './CustomControls';
+import { generateRecoveryKey } from './cryptoEngine';
 
 interface LockScreenProps {
   os: OSPlatform;
   theme: ThemeMode;
   onToggleTheme: () => void;
   onAuthenticated: (key: string) => Promise<void> | void;
+  onCompleteSetup?: (passphrase: string, quickPin?: string, recoveryKey?: string) => Promise<void> | void;
+  needsSetup?: boolean;
   authError?: string | null;
 }
 
@@ -20,6 +24,8 @@ export function LockScreen({
   theme,
   onToggleTheme,
   onAuthenticated,
+  onCompleteSetup,
+  needsSetup = false,
   authError,
 }: LockScreenProps) {
   // Modes: 'pin' (default 6-digit biometric style), 'password' (master passphrase), 'recovery'
@@ -31,7 +37,17 @@ export function LockScreen({
   const [isBiometricPrompt, setIsBiometricPrompt] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // First-time Vault Setup (A -> B -> C)
+  const [setupStep, setSetupStep] = useState<'a' | 'b' | 'c'>('a');
+  const [newPass, setNewPass] = useState<string>('');
+  const [confirmPass, setConfirmPass] = useState<string>('');
+  const [newPin, setNewPin] = useState<string>('');
+  const [generatedRecovery] = useState<string>(() => generateRecoveryKey());
+  const [savedRecoveryAck, setSavedRecoveryAck] = useState<boolean>(false);
+  const [copiedRecovery, setCopiedRecovery] = useState<boolean>(false);
+
   const isDark = theme === 'dark';
+  const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
   const verifyAuth = async (credential: string) => {
     setIsVerifying(true);
@@ -153,11 +169,179 @@ export function LockScreen({
               <div>
                 <h1 className="text-sm font-semibold tracking-tight">Repose</h1>
                 <p className="text-[11px] opacity-50 mt-0.5">
-                  Unlock your local vault
+                  {needsSetup
+                    ? setupStep === 'a'
+                      ? 'Step 1 of 3 — Create your master passphrase'
+                      : setupStep === 'b'
+                      ? 'Step 2 of 3 — Save your recovery key'
+                      : 'Step 3 of 3 — Vault ready'
+                    : 'Unlock your local vault'}
                 </p>
               </div>
             </div>
 
+            {needsSetup ? (
+              <div className="w-full space-y-3 text-left repose-enter">
+                {errorMessage && (
+                  <div className="flex items-center gap-1.5 text-xs text-rose-500 font-medium">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                )}
+
+                {setupStep === 'a' && (
+                  <div className="space-y-2.5">
+                    <div>
+                      <label className="text-[11px] opacity-60 block mb-1">Master Passphrase</label>
+                      <input
+                        type="password"
+                        placeholder="At least 8 characters..."
+                        value={newPass}
+                        onChange={e => { setNewPass(e.target.value); setErrorMessage(null); }}
+                        autoFocus
+                        className={`w-full px-3 py-2 rounded-lg border text-xs font-mono outline-hidden ${
+                          isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-black'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] opacity-60 block mb-1">Confirm Passphrase</label>
+                      <input
+                        type="password"
+                        placeholder="Repeat passphrase..."
+                        value={confirmPass}
+                        onChange={e => { setConfirmPass(e.target.value); setErrorMessage(null); }}
+                        className={`w-full px-3 py-2 rounded-lg border text-xs font-mono outline-hidden ${
+                          isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-black'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] opacity-60 block mb-1">Optional 6-Digit Quick PIN</label>
+                      <input
+                        type="password"
+                        maxLength={6}
+                        placeholder="6 digits (optional)"
+                        value={newPin}
+                        onChange={e => { setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setErrorMessage(null); }}
+                        className={`w-full px-3 py-2 rounded-lg border text-xs font-mono outline-hidden ${
+                          isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-black'
+                        }`}
+                      />
+                    </div>
+                    <button
+                      onClick={() => {
+                        if (newPass.length < 8) {
+                          setErrorMessage('Use at least 8 characters for your master passphrase.');
+                          return;
+                        }
+                        if (newPass !== confirmPass) {
+                          setErrorMessage('Passphrases do not match.');
+                          return;
+                        }
+                        if (newPin.length > 0 && newPin.length !== 6) {
+                          setErrorMessage('Quick PIN must be exactly 6 digits (or leave empty).');
+                          return;
+                        }
+                        setSetupStep('b');
+                      }}
+                      className={`w-full py-2.5 rounded-lg font-medium text-xs flex items-center justify-center gap-2 cursor-pointer ${
+                        isDark ? 'bg-white hover:bg-zinc-200 text-black' : 'bg-black hover:bg-zinc-800 text-white'
+                      }`}
+                    >
+                      <span>Continue</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+
+                {setupStep === 'b' && (
+                  <div className="space-y-3">
+                    <div className={`p-3 rounded-lg border space-y-2 ${
+                      isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
+                    }`}>
+                      <span className="text-[11px] opacity-60 block">Emergency Recovery Key</span>
+                      <code className="text-xs font-mono block break-all select-all leading-relaxed">
+                        {generatedRecovery}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(generatedRecovery);
+                          setCopiedRecovery(true);
+                          setTimeout(() => setCopiedRecovery(false), 1500);
+                        }}
+                        className={`px-2.5 py-1 rounded text-[11px] flex items-center gap-1.5 cursor-pointer ${
+                          isDark ? 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700' : 'bg-zinc-200 text-zinc-800 hover:bg-zinc-300'
+                        }`}
+                      >
+                        {copiedRecovery ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                        <span>{copiedRecovery ? 'Copied' : 'Copy Recovery Key'}</span>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="opacity-80">I saved my recovery key offline</span>
+                      <CustomToggle checked={savedRecoveryAck} onChange={setSavedRecoveryAck} isDark={isDark} />
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => setSetupStep('a')}
+                        className={`px-3 py-2 rounded-lg border text-xs cursor-pointer ${
+                          isDark ? 'border-zinc-800 hover:bg-zinc-800' : 'border-zinc-300 hover:bg-zinc-100'
+                        }`}
+                      >
+                        Back
+                      </button>
+                      <button
+                        disabled={!savedRecoveryAck}
+                        onClick={() => setSetupStep('c')}
+                        className={`flex-1 py-2 rounded-lg font-medium text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 ${
+                          isDark ? 'bg-white hover:bg-zinc-200 text-black' : 'bg-black hover:bg-zinc-800 text-white'
+                        }`}
+                      >
+                        <span>Next</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {setupStep === 'c' && (
+                  <div className="space-y-3 text-center">
+                    <p className="text-xs opacity-70">
+                      Your vault will be encrypted locally on this PC. Nothing leaves your device.
+                    </p>
+                    <button
+                      disabled={isVerifying}
+                      onClick={async () => {
+                        setIsVerifying(true);
+                        try {
+                          if (onCompleteSetup) {
+                            await onCompleteSetup(newPass, newPin || undefined, generatedRecovery);
+                          } else {
+                            await onAuthenticated(newPass);
+                          }
+                        } catch (err) {
+                          setErrorMessage(err instanceof Error ? err.message : String(err));
+                          setSetupStep('a');
+                        } finally {
+                          setIsVerifying(false);
+                        }
+                      }}
+                      className={`w-full py-2.5 rounded-lg font-medium text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 ${
+                        isDark ? 'bg-white hover:bg-zinc-200 text-black' : 'bg-black hover:bg-zinc-800 text-white'
+                      }`}
+                    >
+                      <span>{isVerifying ? 'Encrypting Vault...' : 'Create & Open Vault'}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
             {/* Segmented Auth Mode Switcher */}
             <div className={`w-full flex items-center justify-center p-0.5 rounded-lg border text-xs ${
               isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-100 border-zinc-200'
@@ -304,7 +488,7 @@ export function LockScreen({
                   </span>
                 </button>
 
-                <p className="text-[10px] font-mono opacity-40">Demo PIN: 123456</p>
+                {!isTauri && <p className="text-[10px] font-mono opacity-40">Demo PIN: 123456</p>}
               </div>
             )}
 
@@ -347,7 +531,7 @@ export function LockScreen({
                     </>
                   )}
                 </button>
-                <p className="text-[10px] font-mono opacity-40">Demo: DemoVaultPass123!</p>
+                {!isTauri && <p className="text-[10px] font-mono opacity-40">Demo: DemoVaultPass123!</p>}
               </div>
             )}
 
@@ -385,6 +569,8 @@ export function LockScreen({
                   )}
                 </button>
               </div>
+            )}
+              </>
             )}
 
           </div>

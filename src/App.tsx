@@ -62,6 +62,12 @@ export function App() {
 
   // Session state
   const [isLocked, setIsLocked] = useState<boolean>(true);
+  const [needsSetup, setNeedsSetup] = useState<boolean>(() => {
+    if (!isTauriRuntime() && typeof window !== 'undefined') {
+      return new URLSearchParams(window.location.search).get('preview') === 'setup';
+    }
+    return false;
+  });
   const [activeKey, setActiveKey] = useState<CryptoKey | null>(null);
   const [appModeInfo, setAppModeInfo] = useState<{
     mode: 'vault' | 'installer' | 'uninstall';
@@ -102,6 +108,10 @@ export function App() {
           alreadyInstalled: boolean;
         }>('get_app_mode');
         setAppModeInfo(info);
+        if (info.mode === 'vault') {
+          const exists = await invoke<boolean>('check_vault_exists');
+          setNeedsSetup(!exists);
+        }
         unlistenLock = await listen('repose://force-lock', () => {
           setIsLocked(true);
           setActiveKey(null);
@@ -317,6 +327,35 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
+
+  // First-time A -> B -> C Vault Creation
+  const handleCompleteSetup = async (passphrase: string, quickPin?: string, recoveryKey?: string) => {
+    if (isTauriRuntime()) {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const res = await invoke<{ itemsJson: string; initialized: boolean }>('unlock_vault', {
+        credential: passphrase,
+        initialItemsJson: '[]',
+        quickPin: quickPin || null,
+        recoveryKey: recoveryKey || null,
+      });
+      const loaded = JSON.parse(res.itemsJson) as VaultItem[];
+      setItems(loaded);
+      setNeedsSetup(false);
+      setIsLocked(false);
+      setIdleSeconds(0);
+      return;
+    }
+
+    const salt = getOrCreateSalt();
+    const derivedKey = await deriveKeyFromPassword(passphrase, salt);
+    setActiveKey(derivedKey);
+    await saveVaultItems(derivedKey, INITIAL_ITEMS);
+    setItems(INITIAL_ITEMS);
+    setSelectedItemId(INITIAL_ITEMS[0].id);
+    setNeedsSetup(false);
+    setIsLocked(false);
+    setIdleSeconds(0);
+  };
 
   // Authenticated through LockScreen
   const handleAuthenticated = async (credential: string) => {
@@ -717,6 +756,8 @@ export function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onAuthenticated={handleAuthenticated}
+        onCompleteSetup={handleCompleteSetup}
+        needsSetup={needsSetup}
       />
     );
   }

@@ -100,10 +100,19 @@ fn exit_app(app: AppHandle) {
 }
 
 #[tauri::command]
+fn check_vault_exists() -> bool {
+    get_default_vault_path()
+        .map(|p| p.exists())
+        .unwrap_or(false)
+}
+
+#[tauri::command]
 fn unlock_vault(
     state: State<'_, SecurityState>,
     credential: String,
     initial_items_json: Option<String>,
+    quick_pin: Option<String>,
+    recovery_key: Option<String>,
 ) -> Result<serde_json::Value, String> {
     if security_guard::is_debugger_attached() {
         if let Ok(mut log) = state.audit_log.lock() {
@@ -128,13 +137,24 @@ fn unlock_vault(
 
     if !vault_path.exists() {
         if credential.trim().len() < 6 {
-            return Err("Master credential must be at least 6 characters.".into());
+            return Err("Master passphrase must be at least 6 characters.".into());
         }
-        // Initialize fresh 2-tier VMK wrapped strictly with the user's chosen credential
+        // Initialize fresh 2-tier VMK wrapped strictly with user's Passphrase, Recovery Key, and optional PIN
         let vmk = VaultKey::generate();
         let pass_slot =
             wrap_vmk_slot(&vmk, KeySlotKind::Passphrase, &credential).map_err(|e| e.to_string())?;
-        let slots = vec![pass_slot];
+        let mut slots = vec![pass_slot];
+
+        if let Some(pin) = quick_pin.filter(|p| p.trim().len() == 6) {
+            let pin_slot =
+                wrap_vmk_slot(&vmk, KeySlotKind::QuickPin, &pin).map_err(|e| e.to_string())?;
+            slots.push(pin_slot);
+        }
+        if let Some(rec) = recovery_key.filter(|r| r.trim().len() >= 12) {
+            let rec_slot =
+                wrap_vmk_slot(&vmk, KeySlotKind::RecoveryKey, &rec).map_err(|e| e.to_string())?;
+            slots.push(rec_slot);
+        }
 
         let payload = initial_items_json.unwrap_or_else(|| "[]".to_string());
         let sealed =
@@ -449,6 +469,7 @@ pub fn run() {
             installer_run,
             uninstaller_run,
             exit_app,
+            check_vault_exists,
             unlock_vault,
             save_vault_items_ipc,
             lock_vault_ipc,
