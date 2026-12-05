@@ -50,10 +50,12 @@ Download the setup file for your system from the [latest release](https://github
 
 ### What you get inside
 
-- **Spaces & Universal Records:** Organize secrets into *Infrastructure & Servers*, *Credentials & Access*, *Financial Records*, *Secure Identities*, and *Airgapped Cold Data* — with custom key-value fields, live TOTP 2FA codes, and encrypted markdown notes.
-- **Type Your PIN on Your Keyboard:** On the Quick PIN screen, type `0–9` directly on your keyboard (plus `Backspace` and `Escape`) or click the keypad — no mouse required.
-- **Auto-Clearing Clipboard:** Copying any secret starts a 25-second countdown and wipes the clipboard automatically afterward.
-- **Encrypted Backups Only:** Plaintext JSON export is disabled by design. Backups export as encrypted `REPOSE01` archives so decrypted secrets never touch disk.
+- **A → B → C First-Time Setup:** On first launch, Repose walks you through creating your Master Passphrase (plus an optional 6-digit Quick PIN), saving your 20-byte Emergency Recovery Key, and sealing your local vault.
+- **Spaces & Universal Records:** Organize secrets into *Infrastructure & Servers*, *Credentials & Access*, *Financial Records*, *Secure Identities*, and *Airgapped Cold Data* — with custom key-value fields, live TOTP 2FA codes, and encrypted notes.
+- **100% Custom Interface:** Zero OS-native menus, checkboxes, or widgets. Smooth SaaS transitions with a *Reduce motion* toggle and crisp Dark/Light themes.
+- **Type Your PIN on Your Keyboard:** On the Quick PIN screen, type `0–9` directly on your keyboard (plus `Backspace` and `Escape`) or click the keypad.
+- **Auto-Clearing Clipboard:** Copying any secret clears the clipboard automatically on your chosen timer (`10s`, `25s`, `60s`, or manual).
+- **Encrypted Backups Only:** Plaintext JSON export is disabled by design. Backups export as encrypted `REPOSE01` archives.
 - **Close Means Lock:** Clicking `[X]` on the main window immediately locks the vault, scrubs keys from RAM, and minimizes to the System Tray.
 
 ---
@@ -75,7 +77,9 @@ Repose is built security-first with **Red, Blue, and Purple Team** defenses comp
 
 ## Privacy
 
-Repose works **100% offline**. All vault data, rolling backups, and audit logs live locally on your own disk (`%APPDATA%\Repose` on Windows, `~/Library/Application Support/Repose` on macOS, `~/.local/share/repose` on Linux). Fonts (`Inter` and `JetBrains Mono`) are bundled locally inside the app, and Tauri's Content Security Policy enforces `connect-src 'none'`. There is no update checker, no analytics, and no telemetry.
+Repose works **100% offline by default**. All vault data, rolling backups, and audit logs live locally on your own disk (`%APPDATA%\Repose` on Windows, `~/Library/Application Support/Repose` on macOS, `~/.local/share/repose` on Linux). Fonts (`Inter` and `JetBrains Mono`) are bundled locally inside the app, and Tauri's Content Security Policy enforces `connect-src 'none'` in the WebView.
+
+Zero network calls ever leave your machine unless you explicitly turn **Auto-Update** on in **Settings** — and every downloaded update is SHA-256 verified against `SHA256SUMS.txt` before installing. Full details: [PRIVACY.md](PRIVACY.md).
 
 ---
 
