@@ -157,9 +157,9 @@ export function App() {
     };
   }, []);
 
-  // Vault Items & Navigation
-  const [items, setItems] = useState<VaultItem[]>(INITIAL_ITEMS);
-  const [selectedItemId, setSelectedItemId] = useState<string>(INITIAL_ITEMS[0].id);
+  // Vault Items & Navigation (Zero demo data in native desktop release)
+  const [items, setItems] = useState<VaultItem[]>(() => (isTauriRuntime() ? [] : INITIAL_ITEMS));
+  const [selectedItemId, setSelectedItemId] = useState<string>(() => (isTauriRuntime() ? '' : INITIAL_ITEMS[0].id));
   const [selectedCollection, setSelectedCollection] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeTab, setActiveTab] = useState<'vault' | 'settings' | 'about'>('vault');
@@ -363,12 +363,12 @@ export function App() {
       const { invoke } = await import('@tauri-apps/api/core');
       const res = await invoke<{ itemsJson: string; initialized: boolean }>('unlock_vault', {
         credential,
-        initialItemsJson: JSON.stringify(INITIAL_ITEMS),
+        initialItemsJson: '[]',
       });
       const loaded = JSON.parse(res.itemsJson) as VaultItem[];
       setItems(loaded);
       const firstValid = loaded.find(i => !i.isTrash) || loaded[0];
-      if (firstValid) setSelectedItemId(firstValid.id);
+      setSelectedItemId(firstValid ? firstValid.id : '');
       setIsLocked(false);
       setIdleSeconds(0);
       return;
@@ -1151,8 +1151,20 @@ export function App() {
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex items-center justify-center text-xs opacity-50">
-                Select a record from the vault
+              <div className="flex-1 flex flex-col items-center justify-center gap-3 text-xs">
+                <span className="opacity-50">
+                  {items.length === 0 ? 'Your vault is empty' : 'Select a record from the vault'}
+                </span>
+                {items.length === 0 && (
+                  <button
+                    onClick={openCreateModal}
+                    className={`px-3.5 py-1.5 rounded-lg font-medium cursor-pointer ${
+                      isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-black text-white hover:bg-zinc-800'
+                    }`}
+                  >
+                    + Create First Record
+                  </button>
+                )}
               </div>
             )}
           </main>

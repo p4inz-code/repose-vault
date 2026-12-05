@@ -100,6 +100,31 @@ fn exit_app(app: AppHandle) {
 }
 
 #[tauri::command]
+fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_toggle_maximize(window: WebviewWindow) -> Result<(), String> {
+    if window.is_maximized().unwrap_or(false) {
+        window.unmaximize().map_err(|e| e.to_string())
+    } else {
+        window.maximize().map_err(|e| e.to_string())
+    }
+}
+
+#[tauri::command]
+fn window_close(app: AppHandle, state: State<'_, SecurityState>) {
+    if let Ok(mut sess) = state.session.lock() {
+        if let Some(mut vmk) = sess.vmk.take() {
+            vmk.zeroize();
+        }
+        sess.envelope_slots.clear();
+    }
+    app.exit(0);
+}
+
+#[tauri::command]
 fn check_vault_exists() -> bool {
     get_default_vault_path()
         .map(|p| p.exists())
@@ -469,6 +494,9 @@ pub fn run() {
             installer_run,
             uninstaller_run,
             exit_app,
+            window_minimize,
+            window_toggle_maximize,
+            window_close,
             check_vault_exists,
             unlock_vault,
             save_vault_items_ipc,
@@ -529,19 +557,14 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
+            if let WindowEvent::CloseRequested { .. } = event {
                 let state = window.state::<SecurityState>();
-                if state.app_mode == "vault" {
-                    // Lock vault (zeroize VMK) and minimize to tray instead of exiting
-                    api.prevent_close();
-                    if let Ok(mut sess) = state.session.lock() {
-                        if let Some(mut vmk) = sess.vmk.take() {
-                            vmk.zeroize();
-                        }
+                if let Ok(mut sess) = state.session.lock() {
+                    if let Some(mut vmk) = sess.vmk.take() {
+                        vmk.zeroize();
                     }
-                    let _ = window.emit("repose://force-lock", ());
-                    let _ = window.hide();
-                }
+                    sess.envelope_slots.clear();
+                };
             }
         })
         .run(tauri::generate_context!())

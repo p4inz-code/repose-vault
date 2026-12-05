@@ -35,33 +35,49 @@ export function OSTitlebar({
 
   const handleMinimize = async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().minimize();
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('window_minimize');
     } catch {
-      // Browser preview no-op
+      try {
+        const { getCurrentWindow } = await import('@tauri-apps/api/window');
+        await getCurrentWindow().minimize();
+      } catch {
+        // Browser preview no-op
+      }
     }
   };
 
   const handleToggleMaximize = async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().toggleMaximize();
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('window_toggle_maximize');
     } catch {
-      // Browser preview no-op
+      try {
+        const { getCurrentWindow } = await import('@tauri-apps/api/window');
+        await getCurrentWindow().toggleMaximize();
+      } catch {
+        // Browser preview no-op
+      }
     }
   };
 
   const handleClose = async () => {
     try {
-      const { getCurrentWindow } = await import('@tauri-apps/api/window');
-      await getCurrentWindow().close();
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('window_close');
     } catch {
-      // Browser preview no-op
+      try {
+        const { getCurrentWindow } = await import('@tauri-apps/api/window');
+        await getCurrentWindow().close();
+      } catch {
+        // Browser preview no-op
+      }
     }
   };
 
   return (
     <header
+      data-tauri-drag-region
       className={`h-11 px-3 flex items-center justify-between shrink-0 select-none border-b transition-colors ${
         isDark
           ? 'bg-[#0b0c10]/95 border-zinc-800/80 text-zinc-300'
