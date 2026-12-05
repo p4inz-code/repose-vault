@@ -1,8 +1,12 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Atharva Patil, P4inz Interactive Labs.
+
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::PathBuf;
 use subtle::ConstantTimeEq;
+use tauri::{AppHandle, Emitter};
 
 const REPO_API_LATEST: &str = "https://api.github.com/repos/p4inz-code/repose-vault/releases/latest";
 
@@ -15,6 +19,13 @@ pub struct UpdateCheckResult {
     pub setup_url: Option<String>,
     pub setup_name: Option<String>,
     pub sha256sums_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateProgressEvent {
+    pub stage: String,
+    pub percent: u8,
+    pub detail: String,
 }
 
 /// Parse semver tuple (major, minor, patch) from tags like "v1.0.0" or "1.0.0"
@@ -134,12 +145,19 @@ pub fn check_latest_release(current_version: &str) -> Result<UpdateCheckResult, 
     })
 }
 
-fn curl_download_to(url: &str, dest: &PathBuf) -> Result<(), String> {
+fn curl_download_with_progress(
+    app: &AppHandle,
+    url: &str,
+    dest: &PathBuf,
+    label: &str,
+    start_pct: u8,
+    end_pct: u8,
+) -> Result<(), String> {
     let mut cmd = std::process::Command::new("curl");
     cmd.args([
         "-fsSL",
         "--max-time",
-        "60",
+        "90",
         "-o",
         &dest.display().to_string(),
         url,
@@ -149,17 +167,55 @@ fn curl_download_to(url: &str, dest: &PathBuf) -> Result<(), String> {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x08000000);
     }
-    let status = cmd
-        .status()
-        .map_err(|e| format!("Download failed: {}", e))?;
-    if !status.success() {
-        return Err(format!("Download failed for {}", url));
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| format!("Download failed to start: {}", e))?;
+
+    let mut pct = start_pct;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                if !status.success() {
+                    return Err(format!("Download failed for {}", label));
+                }
+                let _ = app.emit(
+                    "repose://update-progress",
+                    UpdateProgressEvent {
+                        stage: "downloading".into(),
+                        percent: end_pct,
+                        detail: format!("Downloaded {}", label),
+                    },
+                );
+                return Ok(());
+            }
+            Ok(None) => {
+                if pct < end_pct.saturating_sub(3) {
+                    pct = pct.saturating_add(4);
+                }
+                let size_kb = fs::metadata(dest).map(|m| m.len() / 1024).unwrap_or(0);
+                let _ = app.emit(
+                    "repose://update-progress",
+                    UpdateProgressEvent {
+                        stage: "downloading".into(),
+                        percent: pct,
+                        detail: if size_kb > 0 {
+                            format!("Downloading {} ({} KB)...", label, size_kb)
+                        } else {
+                            format!("Downloading {}...", label)
+                        },
+                    },
+                );
+                std::thread::sleep(std::time::Duration::from_millis(180));
+            }
+            Err(e) => return Err(format!("Download process error: {}", e)),
+        }
     }
-    Ok(())
 }
 
-/// Downloads Setup.exe + SHA256SUMS.txt, verifies SHA-256 before launching silent Setup
+/// Downloads Setup.exe + SHA256SUMS.txt with live progress events, verifies SHA-256, and launches silent Setup
 pub fn download_verify_and_launch(
+    app: &AppHandle,
     setup_url: &str,
     sha256sums_url: &str,
     setup_name: &str,
@@ -170,8 +226,25 @@ pub fn download_verify_and_launch(
     let sums_path = temp_dir.join("SHA256SUMS.txt");
     let setup_path = temp_dir.join(setup_name);
 
-    curl_download_to(sha256sums_url, &sums_path)?;
-    curl_download_to(setup_url, &setup_path)?;
+    let _ = app.emit(
+        "repose://update-progress",
+        UpdateProgressEvent {
+            stage: "downloading".into(),
+            percent: 5,
+            detail: "Fetching SHA256SUMS.txt...".into(),
+        },
+    );
+    curl_download_with_progress(app, sha256sums_url, &sums_path, "SHA256SUMS.txt", 5, 15)?;
+    curl_download_with_progress(app, setup_url, &setup_path, setup_name, 15, 80)?;
+
+    let _ = app.emit(
+        "repose://update-progress",
+        UpdateProgressEvent {
+            stage: "verifying".into(),
+            percent: 88,
+            detail: "Verifying SHA-256 checksum...".into(),
+        },
+    );
 
     let sums_text = fs::read_to_string(&sums_path).map_err(|e| e.to_string())?;
     let expected_hash = parse_sha256sums(&sums_text, setup_name)
@@ -182,6 +255,15 @@ pub fn download_verify_and_launch(
         let _ = fs::remove_file(&setup_path);
         return Err("SECURITY ALERT: Downloaded installer SHA-256 mismatch! Aborted.".into());
     }
+
+    let _ = app.emit(
+        "repose://update-progress",
+        UpdateProgressEvent {
+            stage: "installing".into(),
+            percent: 100,
+            detail: format!("Verified SHA-256 ({}). Launching update...", &expected_hash[..12]),
+        },
+    );
 
     // Verified: launch silent custom installer (repose.exe --installer --silent)
     std::process::Command::new(&setup_path)

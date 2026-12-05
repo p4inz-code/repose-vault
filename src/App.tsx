@@ -66,13 +66,31 @@ export function App() {
     mode: 'vault' | 'installer' | 'uninstall';
     defaultInstallDir: string;
     alreadyInstalled: boolean;
-  }>({ mode: 'vault', defaultInstallDir: '', alreadyInstalled: false });
+  }>(() => {
+    if (!isTauriRuntime() && typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search).get('preview');
+      if (p === 'installer' || p === 'uninstall') {
+        return {
+          mode: p,
+          defaultInstallDir: 'C:\\Users\\Admin\\AppData\\Local\\Programs\\Repose',
+          alreadyInstalled: false,
+        };
+      }
+    }
+    return { mode: 'vault', defaultInstallDir: '', alreadyInstalled: false };
+  });
   const [purpleReport, setPurpleReport] = useState<PurpleReport | null>(null);
   const [auditLedger, setAuditLedger] = useState<{ chainValid: boolean; entries: AuditEntry[] } | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<{
+    stage: string;
+    percent: number;
+    detail: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!isTauriRuntime()) return;
-    let unlisten: (() => void) | undefined;
+    let unlistenLock: (() => void) | undefined;
+    let unlistenUpdate: (() => void) | undefined;
     (async () => {
       try {
         const { invoke } = await import('@tauri-apps/api/core');
@@ -83,13 +101,17 @@ export function App() {
           alreadyInstalled: boolean;
         }>('get_app_mode');
         setAppModeInfo(info);
-        unlisten = await listen('repose://force-lock', () => {
+        unlistenLock = await listen('repose://force-lock', () => {
           setIsLocked(true);
           setActiveKey(null);
           setRevealedSecrets({});
           setIsModalOpen(false);
           setIsCommandOpen(false);
         });
+        unlistenUpdate = await listen<{ stage: string; percent: number; detail: string }>(
+          'repose://update-progress',
+          ev => setUpdateProgress(ev.payload)
+        );
         if (info.mode === 'vault' && localStorage.getItem('repose_allow_updates') !== 'false') {
           invoke<{
             current_version: string;
@@ -119,7 +141,8 @@ export function App() {
       }
     })();
     return () => {
-      if (unlisten) unlisten();
+      if (unlistenLock) unlistenLock();
+      if (unlistenUpdate) unlistenUpdate();
     };
   }, []);
 
@@ -701,6 +724,8 @@ export function App() {
   // Pure Minimalist Desktop Vault
   return (
     <div className={`h-screen w-screen flex flex-col select-none overflow-hidden transition-colors duration-150 ${
+      reduceMotion ? 'repose-reduce-motion ' : ''
+    }${
       isDark ? 'bg-[#090a0f] text-[#f2f2f7]' : 'bg-[#f7f8fa] text-[#1c1c1e]'
     }`}>
       
@@ -903,7 +928,7 @@ export function App() {
           {/* Column 3: Full Secret Record Inspector */}
           <main className="flex-1 min-w-0 flex flex-col overflow-y-auto justify-between">
             {selectedItem ? (
-              <div className="w-full p-5 space-y-4">
+              <div key={selectedItem.id} className="w-full p-5 space-y-4 repose-enter">
                 
                 {/* Header */}
                 <div className={`flex items-start justify-between pb-3.5 border-b ${
@@ -1095,7 +1120,7 @@ export function App() {
         </div>
       ) : activeTab === 'settings' ? (
         /* Settings Tab */
-        <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs">
+        <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs repose-enter">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Repose Vault Configuration</h2>
             <p className="text-xs opacity-50 mt-0.5">Airgapped local storage, offline import/export, and zero-telemetry guarantees.</p>
@@ -1369,27 +1394,42 @@ export function App() {
             </div>
 
             {updateStatus && (
-              <div className="flex items-center justify-between text-[11px] font-mono pt-1 border-t border-zinc-800/40">
-                <span className="opacity-80">{updateStatus.message}</span>
-                {updateStatus.updateAvailable && updateStatus.setupUrl && updateStatus.sha256sumsUrl && updateStatus.setupName && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        const { invoke } = await import('@tauri-apps/api/core');
-                        const msg = await invoke<string>('install_verified_update', {
-                          setupUrl: updateStatus.setupUrl,
-                          sha256sumsUrl: updateStatus.sha256sumsUrl,
-                          setupName: updateStatus.setupName,
-                        });
-                        setUpdateStatus({ checking: false, message: msg });
-                      } catch (err) {
-                        setUpdateStatus({ checking: false, message: String(err) });
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer"
-                  >
-                    Verify SHA-256 &amp; Update
-                  </button>
+              <div className="space-y-2 pt-2 border-t border-zinc-800/40">
+                <div className="flex items-center justify-between text-[11px] font-mono">
+                  <span className="opacity-80">{updateProgress ? updateProgress.detail : updateStatus.message}</span>
+                  {updateStatus.updateAvailable && !updateProgress && updateStatus.setupUrl && updateStatus.sha256sumsUrl && updateStatus.setupName && (
+                    <button
+                      onClick={async () => {
+                        setUpdateProgress({ stage: 'downloading', percent: 5, detail: 'Starting verified download...' });
+                        try {
+                          const { invoke } = await import('@tauri-apps/api/core');
+                          const msg = await invoke<string>('install_verified_update', {
+                            setupUrl: updateStatus.setupUrl,
+                            sha256sumsUrl: updateStatus.sha256sumsUrl,
+                            setupName: updateStatus.setupName,
+                          });
+                          setUpdateStatus({ checking: false, message: msg });
+                        } catch (err) {
+                          setUpdateProgress(null);
+                          setUpdateStatus({ checking: false, message: String(err) });
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded bg-emerald-600 text-white hover:bg-emerald-500 cursor-pointer"
+                    >
+                      Verify SHA-256 &amp; Update
+                    </button>
+                  )}
+                  {updateProgress && (
+                    <span className="text-emerald-400 font-semibold">{updateProgress.percent}%</span>
+                  )}
+                </div>
+                {updateProgress && (
+                  <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
+                    <div
+                      className="h-full bg-emerald-500 transition-all duration-200 ease-out rounded-full"
+                      style={{ width: `${updateProgress.percent}%` }}
+                    />
+                  </div>
                 )}
               </div>
             )}
@@ -1511,7 +1551,7 @@ export function App() {
         </div>
       ) : (
         /* About & Legal Page */
-        <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs">
+        <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs repose-enter">
           <div className={`p-5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
             isDark ? 'bg-zinc-900/60 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
           }`}>
@@ -1594,7 +1634,7 @@ export function App() {
       {/* Universal New / Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-2xs flex items-center justify-center p-4 z-50">
-          <div className={`rounded-xl border max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto ${
+          <div className={`rounded-xl border max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto repose-modal-in ${
             isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200 shadow-xl'
           }`}>
             <div className="flex items-center justify-between">
@@ -1780,7 +1820,7 @@ export function App() {
         >
           <div
             onClick={e => e.stopPropagation()}
-            className={`rounded-xl border max-w-lg w-full p-2.5 shadow-2xl ${
+            className={`rounded-xl border max-w-lg w-full p-2.5 shadow-2xl repose-modal-in ${
               isDark ? 'bg-zinc-900 border-zinc-800' : 'bg-white border-zinc-200'
             }`}
           >
@@ -1849,37 +1889,59 @@ export function App() {
         </div>
       )}
 
-      {/* Non-Intrusive Update Pill */}
+      {/* Non-Intrusive Update Pill with Progress Bar */}
       {updateStatus?.updateAvailable && updateStatus.setupUrl && updateStatus.sha256sumsUrl && updateStatus.setupName && (
-        <div className={`fixed bottom-4 left-4 rounded-lg px-3 py-2 shadow-xl flex items-center gap-2.5 z-50 text-xs border ${
+        <div className={`fixed bottom-4 left-4 rounded-lg px-3 py-2 shadow-xl flex flex-col gap-1.5 z-50 text-xs border min-w-[240px] repose-modal-in ${
           isDark ? 'bg-zinc-900 border-emerald-800/60 text-zinc-100' : 'bg-white border-emerald-300 text-zinc-900'
         }`}>
-          <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-          <span className="font-medium">{updateStatus.latestVersion} available</span>
-          <button
-            onClick={async () => {
-              try {
-                const { invoke } = await import('@tauri-apps/api/core');
-                await invoke('install_verified_update', {
-                  setupUrl: updateStatus.setupUrl,
-                  sha256sumsUrl: updateStatus.sha256sumsUrl,
-                  setupName: updateStatus.setupName,
-                });
-              } catch (err) {
-                setClipboardToast({ message: String(err), countdown: 5 });
-              }
-            }}
-            className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium cursor-pointer text-[11px]"
-          >
-            Verify &amp; Update
-          </button>
-          <button
-            onClick={() => setUpdateStatus(null)}
-            className="opacity-40 hover:opacity-100 cursor-pointer"
-            title="Dismiss"
-          >
-            <X className="w-3 h-3" />
-          </button>
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              <span className="font-medium">
+                {updateProgress ? updateProgress.detail : `${updateStatus.latestVersion} available`}
+              </span>
+            </div>
+            {!updateProgress ? (
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={async () => {
+                    setUpdateProgress({ stage: 'downloading', percent: 5, detail: 'Starting verified download...' });
+                    try {
+                      const { invoke } = await import('@tauri-apps/api/core');
+                      await invoke('install_verified_update', {
+                        setupUrl: updateStatus.setupUrl,
+                        sha256sumsUrl: updateStatus.sha256sumsUrl,
+                        setupName: updateStatus.setupName,
+                      });
+                    } catch (err) {
+                      setUpdateProgress(null);
+                      setClipboardToast({ message: String(err), countdown: 5 });
+                    }
+                  }}
+                  className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-medium cursor-pointer text-[11px]"
+                >
+                  Verify &amp; Update
+                </button>
+                <button
+                  onClick={() => setUpdateStatus(null)}
+                  className="opacity-40 hover:opacity-100 cursor-pointer"
+                  title="Dismiss"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            ) : (
+              <span className="font-mono text-[11px] text-emerald-400 font-semibold">{updateProgress.percent}%</span>
+            )}
+          </div>
+          {updateProgress && (
+            <div className={`w-full h-1 rounded-full overflow-hidden ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
+              <div
+                className="h-full bg-emerald-500 transition-all duration-200 ease-out rounded-full"
+                style={{ width: `${updateProgress.percent}%` }}
+              />
+            </div>
+          )}
         </div>
       )}
 

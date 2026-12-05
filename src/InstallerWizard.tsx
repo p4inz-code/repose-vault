@@ -60,6 +60,8 @@ export function InstallerWizard({
   const [launchAfter, setLaunchAfter] = useState<boolean>(true);
   const [doctorChecks, setDoctorChecks] = useState<DoctorCheck[]>([]);
   const [shredVaultData, setShredVaultData] = useState<boolean>(false);
+  const [installProgress, setInstallProgress] = useState<number>(0);
+  const [installPhaseLabel, setInstallPhaseLabel] = useState<string>('Preparing installation...');
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -79,13 +81,30 @@ export function InstallerWizard({
   const handleStartInstall = async () => {
     setStep('installing');
     setErrorMessage(null);
+    setInstallProgress(18);
+    setInstallPhaseLabel('Copying hardened binaries...');
+
+    const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+    if (!isTauri) {
+      setTimeout(() => { setInstallProgress(58); setInstallPhaseLabel('Creating Start Menu & Desktop shortcuts...'); }, 260);
+      setTimeout(() => { setInstallProgress(88); setInstallPhaseLabel('Registering per-user uninstaller...'); }, 520);
+      setTimeout(() => {
+        setInstallProgress(100);
+        setStatusMessage('Repose installed cleanly (Per-User, zero UAC).');
+        setStep('done');
+      }, 820);
+      return;
+    }
+
     try {
+      setInstallProgress(45);
       const res = await tauriInvoke<{ success: boolean; message: string }>('installer_run', {
         destDir: installDir,
         desktopShortcut,
         startMenuShortcut,
         launchAfter,
       });
+      setInstallProgress(100);
       setStatusMessage(res.message);
       setStep('done');
     } catch (err) {
@@ -165,7 +184,7 @@ export function InstallerWizard({
       </header>
 
       {/* Wizard Body */}
-      <main className="flex-1 p-6 flex flex-col justify-between overflow-y-auto">
+      <main key={step} className="flex-1 p-6 flex flex-col justify-between overflow-y-auto repose-enter">
         {errorMessage && (
           <div className="mb-3 p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-400 text-xs flex items-center gap-2">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -314,10 +333,22 @@ export function InstallerWizard({
 
         {/* STEP 3: INSTALLING */}
         {step === 'installing' && (
-          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-3">
+          <div className="flex-1 flex flex-col items-center justify-center text-center space-y-4 repose-enter">
             <Loader2 className="w-7 h-7 animate-spin opacity-80" />
-            <h2 className="text-sm font-semibold">Installing Repose...</h2>
-            <p className="text-xs font-mono opacity-50">{installDir}</p>
+            <div className="w-full max-w-xs space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold">Installing Repose...</span>
+                <span className="font-mono text-[11px] opacity-70">{installProgress}%</span>
+              </div>
+              <div className={`w-full h-1.5 rounded-full overflow-hidden ${isDark ? 'bg-zinc-800' : 'bg-zinc-200'}`}>
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300 ease-out rounded-full"
+                  style={{ width: `${installProgress}%` }}
+                />
+              </div>
+              <p className="text-[11px] font-mono opacity-55">{installPhaseLabel}</p>
+            </div>
+            <p className="text-[10px] font-mono opacity-40">{installDir}</p>
           </div>
         )}
 

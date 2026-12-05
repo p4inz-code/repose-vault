@@ -332,13 +332,19 @@ fn check_for_updates() -> Result<updater::UpdateCheckResult, String> {
 }
 
 #[tauri::command]
-fn install_verified_update(
+async fn install_verified_update(
     app: AppHandle,
     setup_url: String,
     sha256sums_url: String,
     setup_name: String,
 ) -> Result<String, String> {
-    let msg = updater::download_verify_and_launch(&setup_url, &sha256sums_url, &setup_name)?;
+    let app_clone = app.clone();
+    let msg = tauri::async_runtime::spawn_blocking(move || {
+        updater::download_verify_and_launch(&app_clone, &setup_url, &sha256sums_url, &setup_name)
+    })
+    .await
+    .map_err(|e| format!("Updater task failed: {}", e))??;
+
     // Exit current process cleanly so silent Setup can overwrite repose.exe without file lock
     app.exit(0);
     Ok(msg)
