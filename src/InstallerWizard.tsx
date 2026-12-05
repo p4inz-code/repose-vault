@@ -197,21 +197,21 @@ export function InstallerWizard({
           <div className="space-y-4">
             <div>
               <h1 className="text-base font-semibold tracking-tight">
-                {alreadyInstalled ? 'Update or Reinstall Repose' : 'Install Repose Space Vault'}
+                {alreadyInstalled ? 'Update Repose' : 'Install Repose'}
               </h1>
-              <p className="text-xs opacity-60 mt-0.5">
-                Per-user airgapped installation — no administrator rights required, zero network calls.
+              <p className="text-xs opacity-55 mt-0.5">
+                Installs for your user only. No admin rights needed.
               </p>
             </div>
 
             <div
-              className={`p-3.5 rounded-lg border space-y-2 ${
+              className={`p-3.5 rounded-lg border space-y-1.5 ${
                 isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200'
               }`}
             >
-              <label className="text-[10px] font-mono uppercase tracking-wider opacity-60 flex items-center gap-1.5">
-                <FolderOpen className="w-3 h-3" />
-                <span>Install Destination (Per-User)</span>
+              <label className="text-[11px] font-medium opacity-60 flex items-center gap-1.5">
+                <FolderOpen className="w-3.5 h-3.5" />
+                <span>Install Folder</span>
               </label>
               <input
                 type="text"
@@ -229,7 +229,7 @@ export function InstallerWizard({
               }`}
             >
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Create Start Menu Shortcut</span>
+                <span>Start Menu shortcut</span>
                 <input
                   type="checkbox"
                   checked={startMenuShortcut}
@@ -237,7 +237,7 @@ export function InstallerWizard({
                 />
               </label>
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Create Desktop Shortcut</span>
+                <span>Desktop shortcut</span>
                 <input
                   type="checkbox"
                   checked={desktopShortcut}
@@ -245,7 +245,7 @@ export function InstallerWizard({
                 />
               </label>
               <label className="flex items-center justify-between cursor-pointer">
-                <span>Launch Repose after installation</span>
+                <span>Launch after install</span>
                 <input
                   type="checkbox"
                   checked={launchAfter}
@@ -262,7 +262,7 @@ export function InstallerWizard({
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Pre-Flight Doctor</span>
+                <span>System Check</span>
               </button>
 
               <button
@@ -271,7 +271,7 @@ export function InstallerWizard({
                   isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-black text-white hover:bg-zinc-800'
                 }`}
               >
-                <span>{alreadyInstalled ? 'Update Repose' : 'Install Repose'}</span>
+                <span>{alreadyInstalled ? 'Update' : 'Install'}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -441,9 +441,9 @@ export function InstallerWizard({
           </div>
         )}
 
-        <footer className="pt-3 border-t border-zinc-800/40 flex items-center justify-between text-[10px] font-mono opacity-50">
-          <span>P4inz Interactive Labs • Airgapped Setup</span>
-          <span>100% Offline • Zero Telemetry</span>
+        <footer className="pt-3 border-t border-zinc-800/40 flex items-center justify-between text-[11px] opacity-45">
+          <span>P4inz Interactive Labs</span>
+          <span>Offline Setup</span>
         </footer>
       </main>
     </div>

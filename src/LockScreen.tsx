@@ -151,13 +151,9 @@ export function LockScreen({
             <div className="flex flex-col items-center gap-2">
               <ReposeLogo size={36} />
               <div>
-                <h1 className="text-sm font-semibold tracking-tight">Repose Space Vault</h1>
+                <h1 className="text-sm font-semibold tracking-tight">Repose</h1>
                 <p className="text-[11px] opacity-50 mt-0.5">
-                  {os === 'windows'
-                    ? 'Windows 11 Native • WDA_MONITOR Protected'
-                    : os === 'macos'
-                    ? 'macOS Sonoma • Hardened Runtime'
-                    : 'Linux Wayland • mlock() Memory Enclave'}
+                  Unlock your local vault
                 </p>
               </div>
             </div>
@@ -396,15 +392,12 @@ export function LockScreen({
       </main>
 
       {/* Footer Info */}
-      <footer className="px-6 py-3 border-t flex items-center justify-between text-[11px] font-mono opacity-60 z-20 border-zinc-800/40">
+      <footer className="px-6 py-3 border-t flex items-center justify-between text-[11px] opacity-50 z-20 border-zinc-800/40">
         <div className="flex items-center gap-2">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-          <span>Local Device Only • Zero Network Invariant</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          <span>Offline</span>
         </div>
-        <div className="flex items-center gap-3">
-          <span>GPL v3.0</span>
-          <span>Argon2id (64MB) + XChaCha20-Poly1305</span>
-        </div>
+        <span>Encrypted locally • GPL v3.0</span>
       </footer>
     </div>
   );

@@ -112,7 +112,7 @@ export function App() {
           'repose://update-progress',
           ev => setUpdateProgress(ev.payload)
         );
-        if (info.mode === 'vault' && localStorage.getItem('repose_allow_updates') !== 'false') {
+        if (info.mode === 'vault' && localStorage.getItem('repose_allow_updates') === 'true') {
           invoke<{
             current_version: string;
             latest_version: string;
@@ -178,8 +178,7 @@ export function App() {
     return localStorage.getItem('repose_reduce_motion') === 'true';
   });
   const [allowUpdateCheck, setAllowUpdateCheck] = useState<boolean>(() => {
-    const saved = localStorage.getItem('repose_allow_updates');
-    return saved === null ? true : saved === 'true';
+    return localStorage.getItem('repose_allow_updates') === 'true';
   });
   const [updateStatus, setUpdateStatus] = useState<{
     checking: boolean;
@@ -994,7 +993,7 @@ export function App() {
                       isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
                     }`}>
                       <div className="min-w-0 mr-3">
-                        <span className="text-[10px] font-mono uppercase tracking-wider block opacity-50">Primary Identifier / Host / User</span>
+                        <span className="text-[11px] font-medium block opacity-55">Username / Host</span>
                         <span className="text-xs font-mono mt-0.5 block truncate select-all">{selectedItem.primaryIdentifier}</span>
                       </div>
                       <button
@@ -1014,7 +1013,7 @@ export function App() {
                       isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
                     }`}>
                       <div className="flex-1 mr-3 min-w-0">
-                        <span className="text-[10px] font-mono uppercase tracking-wider block opacity-50">Secret Key / Passphrase / Payload</span>
+                        <span className="text-[11px] font-medium block opacity-55">Password / Key</span>
                         <span className="text-xs font-mono mt-0.5 block select-all truncate">
                           {revealedSecrets[selectedItem.id] ? selectedItem.primarySecret : '••••••••••••••••••••••••'}
                         </span>
@@ -1095,19 +1094,19 @@ export function App() {
                     <div className={`p-3.5 rounded-lg border ${
                       isDark ? 'bg-zinc-900/40 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
                     }`}>
-                      <span className="text-[10px] font-mono uppercase tracking-wider block mb-1 opacity-50">Local Encrypted Documentation</span>
+                      <span className="text-[11px] font-medium block mb-1 opacity-55">Notes</span>
                       <pre className="text-xs font-sans whitespace-pre-wrap leading-relaxed opacity-90">{selectedItem.notes}</pre>
                     </div>
                   )}
                 </div>
 
-                {/* Record Security & Envelope Status Footer */}
-                <div className={`pt-3 mt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono opacity-55 ${
+                {/* Record Status Footer */}
+                <div className={`pt-3 mt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-50 ${
                   isDark ? 'border-zinc-800/70' : 'border-zinc-200'
                 }`}>
-                  <span>CIPHER: XChaCha20-Poly1305 • KDF: Argon2id (64 MiB)</span>
+                  <span>Encrypted locally • Offline</span>
                   <span>
-                    {screenProtection ? 'ANTI-CAPTURE ON' : 'ANTI-CAPTURE OFF'} • RAM PINNED
+                    {screenProtection ? 'Screen Guard On' : 'Screen Guard Off'}
                   </span>
                 </div>
               </div>
@@ -1122,8 +1121,8 @@ export function App() {
         /* Settings Tab */
         <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs repose-enter">
           <div>
-            <h2 className="text-sm font-semibold tracking-tight">Repose Vault Configuration</h2>
-            <p className="text-xs opacity-50 mt-0.5">Airgapped local storage, offline import/export, and zero-telemetry guarantees.</p>
+            <h2 className="text-sm font-semibold tracking-tight">Settings</h2>
+            <p className="text-xs opacity-50 mt-0.5">Local storage, security controls, and backups.</p>
           </div>
 
           {/* Active Platform Enclave & Security Posture */}
@@ -1331,9 +1330,9 @@ export function App() {
           }`}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <span className="font-medium block">Automatic Release Updates (github.com)</span>
+                <span className="font-medium block">Auto-Update (github.com)</span>
                 <span className="opacity-50 text-[11px]">
-                  Plain read-only release check with zero user data. Verifies SHA-256 and updates silently without manual installation.
+                  Off by default. Turn on only if you want automatic SHA-256 verified updates.
                 </span>
               </div>
               <div className="flex items-center gap-2 shrink-0">
