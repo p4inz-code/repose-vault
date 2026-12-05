@@ -4,6 +4,7 @@ import {
   Trash2, HardDrive, X, Minus, Sun, Moon, Loader2
 } from 'lucide-react';
 import { ReposeLogo } from './ReposeLogo';
+import { CustomToggle } from './CustomControls';
 import type { ThemeMode } from './types';
 
 interface DoctorCheck {
@@ -228,30 +229,18 @@ export function InstallerWizard({
                 isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200'
               }`}
             >
-              <label className="flex items-center justify-between cursor-pointer">
+              <div className="flex items-center justify-between">
                 <span>Start Menu shortcut</span>
-                <input
-                  type="checkbox"
-                  checked={startMenuShortcut}
-                  onChange={e => setStartMenuShortcut(e.target.checked)}
-                />
-              </label>
-              <label className="flex items-center justify-between cursor-pointer">
+                <CustomToggle checked={startMenuShortcut} onChange={setStartMenuShortcut} isDark={isDark} />
+              </div>
+              <div className="flex items-center justify-between">
                 <span>Desktop shortcut</span>
-                <input
-                  type="checkbox"
-                  checked={desktopShortcut}
-                  onChange={e => setDesktopShortcut(e.target.checked)}
-                />
-              </label>
-              <label className="flex items-center justify-between cursor-pointer">
+                <CustomToggle checked={desktopShortcut} onChange={setDesktopShortcut} isDark={isDark} />
+              </div>
+              <div className="flex items-center justify-between">
                 <span>Launch after install</span>
-                <input
-                  type="checkbox"
-                  checked={launchAfter}
-                  onChange={e => setLaunchAfter(e.target.checked)}
-                />
-              </label>
+                <CustomToggle checked={launchAfter} onChange={setLaunchAfter} isDark={isDark} />
+              </div>
             </div>
 
             <div className="flex items-center justify-between pt-2">
@@ -393,14 +382,10 @@ export function InstallerWizard({
               <p className="text-[11px] opacity-60">
                 By default, your encrypted <code>vault.repose</code> database in <code>%APPDATA%\Repose</code> is preserved so you never lose passwords on reinstall.
               </p>
-              <label className="flex items-center gap-2 pt-1 text-rose-400 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={shredVaultData}
-                  onChange={e => setShredVaultData(e.target.checked)}
-                />
-                <span>Also permanently shred encrypted vault data</span>
-              </label>
+              <div className="flex items-center justify-between pt-1 text-rose-400">
+                <span>Also shred encrypted vault data</span>
+                <CustomToggle checked={shredVaultData} onChange={setShredVaultData} isDark={isDark} />
+              </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">

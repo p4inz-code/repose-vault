@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Eye, EyeOff, Search, Copy, Check, Trash2, Star,
-  X, Edit3, Undo, Download, Upload, ShieldCheck
+  X, Edit3, Undo, Download, Upload
 } from 'lucide-react';
 import type { VaultItem, ItemCategory, VaultField, OSPlatform } from './types';
 import type { ThemeMode } from './lockTypes';
@@ -21,6 +21,7 @@ import { LockScreen } from './LockScreen';
 import { OSTitlebar } from './OSTitlebar';
 import { InstallerWizard } from './InstallerWizard';
 import { ReposeLogo } from './ReposeLogo';
+import { CustomSelect, CustomToggle } from './CustomControls';
 
 const isTauriRuntime = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
@@ -1104,10 +1105,8 @@ export function App() {
                 <div className={`pt-3 mt-2 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] opacity-50 ${
                   isDark ? 'border-zinc-800/70' : 'border-zinc-200'
                 }`}>
-                  <span>Encrypted locally • Offline</span>
-                  <span>
-                    {screenProtection ? 'Screen Guard On' : 'Screen Guard Off'}
-                  </span>
+                  <span>Encrypted locally</span>
+                  <span>Offline</span>
                 </div>
               </div>
             ) : (
@@ -1122,75 +1121,7 @@ export function App() {
         <div className="flex-1 p-6 w-full max-w-4xl mx-auto space-y-4 overflow-y-auto text-xs repose-enter">
           <div>
             <h2 className="text-sm font-semibold tracking-tight">Settings</h2>
-            <p className="text-xs opacity-50 mt-0.5">Local storage, security controls, and backups.</p>
-          </div>
-
-          {/* Active Platform Enclave & Security Posture */}
-          <div className={`p-4 rounded-lg border space-y-3 ${
-            isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
-          }`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="font-medium block text-xs">Active Platform Enclave</span>
-                <span className="opacity-50 text-[11px]">Native hardware &amp; OS protections enforced for this machine</span>
-              </div>
-              <span className={`px-2.5 py-0.5 rounded border text-[11px] font-mono ${
-                isDark ? 'border-emerald-900/60 bg-emerald-950/30 text-emerald-400' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-              }`}>
-                {os === 'windows' ? 'Windows (x64)' : os === 'macos' ? 'macOS' : 'Linux'}
-              </span>
-            </div>
-
-            {/* Platform Specific Capabilities Details */}
-            <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
-              <div className={`p-2.5 rounded border ${isDark ? 'bg-zinc-950/60 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'}`}>
-                <span className="font-mono text-[10px] text-zinc-400 uppercase block mb-1">Display & Anti-Spyware</span>
-                <span className="font-medium text-emerald-400">
-                  {os === 'windows' ? 'WDA_MONITOR (Win32)' : os === 'macos' ? 'Hardened Runtime (Apple)' : 'Wayland Secure Surface'}
-                </span>
-                <p className="opacity-50 text-[10px] mt-0.5">
-                  {os === 'windows'
-                    ? 'Windows SetWindowDisplayAffinity blacks out window in OBS, Discord & malware'
-                    : os === 'macos'
-                    ? 'Protected window buffer excluded from ScreenCaptureKit'
-                    : 'Wayland protocol prevents unprivileged client readback'}
-                </p>
-              </div>
-
-              <div className={`p-2.5 rounded border ${isDark ? 'bg-zinc-950/60 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'}`}>
-                <span className="font-mono text-[10px] text-zinc-400 uppercase block mb-1">Hardware Biometrics</span>
-                <span className="font-medium text-emerald-400">
-                  {os === 'windows' ? 'Windows Hello' : os === 'macos' ? 'Touch ID / Apple Watch' : 'Linux PAM fprintd'}
-                </span>
-                <p className="opacity-50 text-[10px] mt-0.5">
-                  {os === 'windows'
-                    ? 'TPM 2.0 backed credential store'
-                    : os === 'macos'
-                    ? 'Apple Secure Enclave (SEP)'
-                    : 'Polkit/PAM security token'}
-                </p>
-              </div>
-
-              <div className={`p-2.5 rounded border ${isDark ? 'bg-zinc-950/60 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'}`}>
-                <span className="font-mono text-[10px] text-zinc-400 uppercase block mb-1">Global Hotkey</span>
-                <span className="font-mono font-medium">
-                  {os === 'macos' ? 'Cmd+Shift+Space' : 'Ctrl+Shift+Space'}
-                </span>
-                <p className="opacity-50 text-[10px] mt-0.5">Instant borderless spotlight overlay over any game or full-screen app</p>
-              </div>
-
-              <div className={`p-2.5 rounded border ${isDark ? 'bg-zinc-950/60 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'}`}>
-                <span className="font-mono text-[10px] text-zinc-400 uppercase block mb-1">Database File Path</span>
-                <span className={`font-mono text-[10px] truncate block ${isDark ? 'text-zinc-300' : 'text-zinc-700'}`}>
-                  {os === 'windows'
-                    ? '%APPDATA%\\Repose\\vault.repose'
-                    : os === 'macos'
-                    ? '~/Library/Application Support/Repose'
-                    : '~/.local/share/repose/vault.repose'}
-                </span>
-                <p className="opacity-50 text-[10px] mt-0.5">Airgapped crash-safe binary envelope with 5 rolling .bak snapshots</p>
-              </div>
-            </div>
+            <p className="text-xs opacity-50 mt-0.5">Vault preferences, backups, and updates.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1199,90 +1130,63 @@ export function App() {
           }`}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <span className="font-medium block">Idle Memory Lock Timeout</span>
-                <span className="opacity-50 text-[11px]">Zeroizes decrypted key references from RAM</span>
+                <span className="font-medium block">Auto-Lock Timeout</span>
+                <span className="opacity-50 text-[11px]">Lock vault after inactivity</span>
               </div>
-              <select
+              <CustomSelect
                 value={autoLockMinutes}
-                onChange={e => setAutoLockMinutes(Number(e.target.value))}
-                className={`border rounded px-2.5 py-1 text-xs shrink-0 ${
-                  isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-200 text-black'
-                }`}
-              >
-                <option value={1}>1 Minute</option>
-                <option value={5}>5 Minutes</option>
-                <option value={15}>15 Minutes</option>
-                <option value={0}>Disabled</option>
-              </select>
+                isDark={isDark}
+                onChange={setAutoLockMinutes}
+                options={[
+                  { value: 1, label: '1 Minute' },
+                  { value: 5, label: '5 Minutes' },
+                  { value: 15, label: '15 Minutes' },
+                  { value: 0, label: 'Disabled' },
+                ]}
+              />
             </div>
 
             <div className="flex items-center justify-between gap-3 pt-2 border-t border-zinc-800/40">
               <div>
                 <span className="font-medium block">Clipboard Auto-Clear</span>
-                <span className="opacity-50 text-[11px]">Wipes copied secrets automatically</span>
+                <span className="opacity-50 text-[11px]">Clear copied secrets automatically</span>
               </div>
-              <select
+              <CustomSelect
                 value={clipboardClearSeconds}
-                onChange={e => {
-                  const val = Number(e.target.value);
+                isDark={isDark}
+                onChange={val => {
                   setClipboardClearSeconds(val);
                   localStorage.setItem('repose_clip_clear', String(val));
                 }}
-                className={`border rounded px-2.5 py-1 text-xs shrink-0 ${
-                  isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-200 text-black'
-                }`}
-              >
-                <option value={10}>10 Seconds</option>
-                <option value={25}>25 Seconds</option>
-                <option value={60}>60 Seconds</option>
-                <option value={0}>Manual Only</option>
-              </select>
+                options={[
+                  { value: 10, label: '10 Seconds' },
+                  { value: 25, label: '25 Seconds' },
+                  { value: 60, label: '60 Seconds' },
+                  { value: 0, label: 'Manual Only' },
+                ]}
+              />
             </div>
           </div>
 
-          <div className={`p-4 rounded-lg border space-y-2.5 ${
+          <div className={`p-4 rounded-lg border space-y-3 ${
             isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
           }`}>
-            <span className="font-medium block">OS Compatibility &amp; Window Behavior</span>
-            <label className="flex items-center justify-between cursor-pointer text-[11px]">
-              <span className="opacity-80">Anti-Screen Capture (WDA_EXCLUDEFROMCAPTURE)</span>
-              <input
-                type="checkbox"
-                checked={screenProtection}
-                onChange={async e => {
-                  const next = e.target.checked;
-                  setScreenProtection(next);
-                  if (isTauriRuntime()) {
-                    try {
-                      const { invoke } = await import('@tauri-apps/api/core');
-                      await invoke('set_screen_protection', { enabled: next });
-                    } catch {
-                      // Browser preview no-op
-                    }
-                  }
-                }}
-              />
-            </label>
-            <label className="flex items-center justify-between cursor-pointer text-[11px]">
-              <span className="opacity-80">Lock &amp; Minimize to System Tray on Close</span>
-              <input
-                type="checkbox"
-                checked={closeToTray}
-                onChange={e => setCloseToTray(e.target.checked)}
-              />
-            </label>
-            <label className="flex items-center justify-between cursor-pointer text-[11px]">
-              <span className="opacity-80">Reduce Motion (Instant UI Transitions)</span>
-              <input
-                type="checkbox"
+            <span className="font-medium block">Window &amp; Motion</span>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="opacity-80">Lock &amp; minimize to tray on close</span>
+              <CustomToggle checked={closeToTray} onChange={setCloseToTray} isDark={isDark} />
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="opacity-80">Reduce motion</span>
+              <CustomToggle
                 checked={reduceMotion}
-                onChange={e => {
-                  const next = e.target.checked;
+                isDark={isDark}
+                onChange={next => {
                   setReduceMotion(next);
                   localStorage.setItem('repose_reduce_motion', String(next));
                 }}
               />
-            </label>
+            </div>
           </div>
           </div>
 
@@ -1335,17 +1239,16 @@ export function App() {
                   Off by default. Turn on only if you want automatic SHA-256 verified updates.
                 </span>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2.5 shrink-0">
+                <CustomToggle
                   checked={allowUpdateCheck}
-                  onChange={e => {
-                    const next = e.target.checked;
+                  isDark={isDark}
+                  title="Allow manual update checks"
+                  onChange={next => {
                     setAllowUpdateCheck(next);
                     localStorage.setItem('repose_allow_updates', String(next));
                     if (!next) setUpdateStatus(null);
                   }}
-                  title="Allow manual update checks"
                 />
                 <button
                   disabled={!allowUpdateCheck || updateStatus?.checking}
@@ -1430,59 +1333,6 @@ export function App() {
                     />
                   </div>
                 )}
-              </div>
-            )}
-          </div>
-
-          <div className={`p-4 rounded-lg border space-y-3 ${
-            isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
-          }`}>
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="font-medium block">Blue & Purple Team Security Audit</span>
-                <span className="opacity-50 text-[11px]">Run live adversarial self-tests and verify the SHA-256 audit ledger</span>
-              </div>
-              <button
-                onClick={runPurpleAndBlueAudit}
-                className={`px-3 py-1.5 rounded font-medium flex items-center gap-1.5 cursor-pointer text-xs ${
-                  isDark ? 'bg-white text-black hover:bg-zinc-200' : 'bg-black text-white hover:bg-zinc-800'
-                }`}
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Run Self-Audit</span>
-              </button>
-            </div>
-
-            {purpleReport && (
-              <div className="space-y-1.5 pt-2 border-t border-zinc-800/50">
-                <div className="flex items-center justify-between text-[11px] font-mono">
-                  <span className="text-emerald-400 font-semibold">
-                    Purple Team: {purpleReport.passed}/{purpleReport.total} Passed
-                  </span>
-                  {auditLedger && (
-                    <span className={auditLedger.chainValid ? 'text-emerald-400' : 'text-rose-400'}>
-                      Audit Ledger: {auditLedger.chainValid ? 'SHA-256 Chain Intact' : 'TAMPERED'}
-                    </span>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 gap-1 max-h-40 overflow-y-auto pr-1">
-                  {purpleReport.checks.map(chk => (
-                    <div
-                      key={chk.id}
-                      className={`px-2.5 py-1.5 rounded border text-[10px] flex items-center justify-between ${
-                        isDark ? 'bg-zinc-950/60 border-zinc-800/80' : 'bg-zinc-50 border-zinc-200'
-                      }`}
-                    >
-                      <div>
-                        <span className="font-mono font-semibold mr-1.5">{chk.id}</span>
-                        <span className="font-medium">{chk.name}</span>
-                      </div>
-                      <span className={chk.passed ? 'text-emerald-400 font-mono' : 'text-rose-400 font-mono'}>
-                        {chk.passed ? 'PASS' : 'FAIL'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
           </div>
@@ -1649,35 +1499,34 @@ export function App() {
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="opacity-50 mb-1 block">Category</label>
-                  <select
+                  <CustomSelect
                     value={formCategory}
-                    onChange={e => handleCategoryChange(e.target.value as ItemCategory)}
-                    className={`w-full rounded px-2.5 py-1.5 outline-none border ${
-                      isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-200 text-black'
-                    }`}
-                  >
-                    <option value="login">Account Credential</option>
-                    <option value="server">Server / SSH Node</option>
-                    <option value="database">Database Cluster</option>
-                    <option value="token">API Key / Token</option>
-                    <option value="card">Payment Card</option>
-                    <option value="identity">Identity Record</option>
-                    <option value="recovery">Recovery Seed / Key</option>
-                  </select>
+                    isDark={isDark}
+                    fullWidth={true}
+                    onChange={val => handleCategoryChange(val as ItemCategory)}
+                    options={[
+                      { value: 'login', label: 'Account Credential' },
+                      { value: 'server', label: 'Server / SSH Node' },
+                      { value: 'database', label: 'Database Cluster' },
+                      { value: 'token', label: 'API Key / Token' },
+                      { value: 'card', label: 'Payment Card' },
+                      { value: 'identity', label: 'Identity Record' },
+                      { value: 'recovery', label: 'Recovery Seed / Key' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="opacity-50 mb-1 block">Vault Space</label>
-                  <select
+                  <CustomSelect
                     value={formCollection}
-                    onChange={e => setFormCollection(e.target.value)}
-                    className={`w-full rounded px-2.5 py-1.5 outline-none border ${
-                      isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-zinc-50 border-zinc-200 text-black'
-                    }`}
-                  >
-                    {COLLECTIONS.filter(c => c.id !== 'all').map(c => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                    isDark={isDark}
+                    fullWidth={true}
+                    onChange={setFormCollection}
+                    options={COLLECTIONS.filter(c => c.id !== 'all').map(c => ({
+                      value: c.id,
+                      label: c.name,
+                    }))}
+                  />
                 </div>
               </div>
 

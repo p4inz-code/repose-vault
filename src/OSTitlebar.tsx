@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import type { OSPlatform, ThemeMode } from './types';
 import { ReposeLogo } from './ReposeLogo';
-import { Shield, Lock, Search, Plus, Sun, Moon } from 'lucide-react';
+import { Lock, Search, Plus, Sun, Moon } from 'lucide-react';
 
 interface OSTitlebarProps {
   os: OSPlatform;
@@ -183,23 +183,8 @@ export function OSTitlebar({
         )}
       </div>
 
-      {/* CENTER: Clean Status Pill */}
-      <div
-        className="flex items-center gap-2"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
-      >
-        <div
-          className={`hidden md:flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border ${
-            isDark
-              ? 'bg-emerald-950/20 border-emerald-900/40 text-emerald-400'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-          }`}
-          title="Screen capture protection & encrypted local storage active"
-        >
-          <Shield className="w-3 h-3" />
-          <span>Offline &amp; Protected</span>
-        </div>
-      </div>
+      {/* CENTER: Clean Drag Region */}
+      <div className="flex-1" />
 
       {/* RIGHT SECTION */}
       <div
