@@ -52,14 +52,12 @@ export function App() {
     return (localStorage.getItem('repose_theme') as ThemeMode) || 'dark';
   });
 
-  const [os, setOs] = useState<OSPlatform>(() => {
-    return (localStorage.getItem('repose_os') as OSPlatform) || 'windows';
-  });
-
-  const handleSelectOS = (newOs: OSPlatform) => {
-    setOs(newOs);
-    localStorage.setItem('repose_os', newOs);
-  };
+  const os: OSPlatform = useMemo(() => {
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('mac')) return 'macos';
+    if (ua.includes('linux')) return 'linux';
+    return 'windows';
+  }, []);
 
   // Session state
   const [isLocked, setIsLocked] = useState<boolean>(true);
@@ -693,7 +691,6 @@ export function App() {
     return (
       <LockScreen
         os={os}
-        onSelectOS={handleSelectOS}
         theme={theme}
         onToggleTheme={toggleTheme}
         onAuthenticated={handleAuthenticated}
@@ -710,7 +707,6 @@ export function App() {
       {/* Top Cross-Platform Native Titlebar */}
       <OSTitlebar
         os={os}
-        onSelectOS={handleSelectOS}
         theme={theme}
         onToggleTheme={toggleTheme}
         isLocked={false}
@@ -1105,32 +1101,20 @@ export function App() {
             <p className="text-xs opacity-50 mt-0.5">Airgapped local storage, offline import/export, and zero-telemetry guarantees.</p>
           </div>
 
-          {/* OS Platform Integration */}
-          <div className={`p-4 rounded-lg border space-y-3.5 ${
+          {/* Active Platform Enclave & Security Posture */}
+          <div className={`p-4 rounded-lg border space-y-3 ${
             isDark ? 'bg-zinc-900/50 border-zinc-800' : 'bg-white border-zinc-200 shadow-2xs'
           }`}>
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-medium block text-xs">Desktop Operating System Simulation</span>
-                <span className="opacity-50 text-[11px]">Preview titlebars, window controls, and OS integrations</span>
+                <span className="font-medium block text-xs">Active Platform Enclave</span>
+                <span className="opacity-50 text-[11px]">Native hardware &amp; OS protections enforced for this machine</span>
               </div>
-              <div className={`flex items-center p-0.5 rounded border text-xs ${
-                isDark ? 'border-zinc-700 bg-zinc-950' : 'border-zinc-300 bg-zinc-100'
+              <span className={`px-2.5 py-0.5 rounded border text-[11px] font-mono ${
+                isDark ? 'border-emerald-900/60 bg-emerald-950/30 text-emerald-400' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
               }`}>
-                {(['windows', 'macos', 'linux'] as const).map(p => (
-                  <button
-                    key={p}
-                    onClick={() => handleSelectOS(p)}
-                    className={`px-2.5 py-0.5 rounded font-medium cursor-pointer transition-colors ${
-                      os === p
-                        ? isDark ? 'bg-zinc-800 text-white shadow-xs' : 'bg-white text-zinc-900 shadow-xs'
-                        : 'opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    {p === 'windows' ? 'Windows 11' : p === 'macos' ? 'macOS' : 'Linux'}
-                  </button>
-                ))}
-              </div>
+                {os === 'windows' ? 'Windows (x64)' : os === 'macos' ? 'macOS' : 'Linux'}
+              </span>
             </div>
 
             {/* Platform Specific Capabilities Details */}

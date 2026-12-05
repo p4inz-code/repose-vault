@@ -9,7 +9,6 @@ import { OSTitlebar } from './OSTitlebar';
 
 interface LockScreenProps {
   os: OSPlatform;
-  onSelectOS: (os: OSPlatform) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   onAuthenticated: (key: string) => Promise<void> | void;
@@ -18,7 +17,6 @@ interface LockScreenProps {
 
 export function LockScreen({
   os,
-  onSelectOS,
   theme,
   onToggleTheme,
   onAuthenticated,
@@ -130,7 +128,6 @@ export function LockScreen({
       {/* Top Native OS Titlebar Frame */}
       <OSTitlebar
         os={os}
-        onSelectOS={onSelectOS}
         theme={theme}
         onToggleTheme={onToggleTheme}
         isLocked={true}

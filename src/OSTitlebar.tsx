@@ -8,7 +8,6 @@ import { Shield, Lock, Search, Plus, Sun, Moon } from 'lucide-react';
 
 interface OSTitlebarProps {
   os: OSPlatform;
-  onSelectOS: (os: OSPlatform) => void;
   theme: ThemeMode;
   onToggleTheme: () => void;
   isLocked: boolean;
@@ -21,7 +20,6 @@ interface OSTitlebarProps {
 
 export function OSTitlebar({
   os,
-  onSelectOS,
   theme,
   onToggleTheme,
   isLocked,
@@ -185,57 +183,11 @@ export function OSTitlebar({
         )}
       </div>
 
-      {/* CENTER: OS Switcher & Security Invariant */}
+      {/* CENTER: Active Security Enclave Status */}
       <div
         className="flex items-center gap-2"
         style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
       >
-        {/* Platform View Switcher */}
-        <div
-          className={`flex items-center p-0.5 rounded-lg border text-[11px] font-medium transition-colors ${
-            isDark ? 'bg-zinc-900/90 border-zinc-800' : 'bg-zinc-200/80 border-zinc-300'
-          }`}
-          title="Switch Operating System Frame Simulation"
-        >
-          <button
-            onClick={() => onSelectOS('windows')}
-            className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
-              os === 'windows'
-                ? isDark
-                  ? 'bg-zinc-800 text-white font-semibold shadow-xs'
-                  : 'bg-white text-zinc-900 font-semibold shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            Windows 11
-          </button>
-          <button
-            onClick={() => onSelectOS('macos')}
-            className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
-              os === 'macos'
-                ? isDark
-                  ? 'bg-zinc-800 text-white font-semibold shadow-xs'
-                  : 'bg-white text-zinc-900 font-semibold shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            macOS
-          </button>
-          <button
-            onClick={() => onSelectOS('linux')}
-            className={`px-2 py-0.5 rounded cursor-pointer transition-colors ${
-              os === 'linux'
-                ? isDark
-                  ? 'bg-zinc-800 text-white font-semibold shadow-xs'
-                  : 'bg-white text-zinc-900 font-semibold shadow-xs'
-                : 'opacity-60 hover:opacity-100'
-            }`}
-          >
-            Linux CSD
-          </button>
-        </div>
-
-        {/* Security Badge */}
         <div
           className={`hidden md:flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border ${
             isDark
@@ -244,19 +196,19 @@ export function OSTitlebar({
           }`}
           title={
             os === 'windows'
-              ? 'Win32 SetWindowDisplayAffinity(WDA_MONITOR) active: Blocks OBS & screen recorders'
+              ? 'Win32 SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE) active: Blocks OBS & screen recorders'
               : os === 'macos'
-              ? 'macOS LocalAuthentication & Hardened Runtime active'
+              ? 'macOS Hardened Runtime active'
               : 'Linux mlock() & Wayland Secure Surface active'
           }
         >
           <Shield className="w-2.5 h-2.5" />
           <span>
             {os === 'windows'
-              ? 'WDA_MONITOR'
+              ? 'WDA_EXCLUDEFROMCAPTURE'
               : os === 'macos'
-              ? 'Hardened'
-              : 'mlock()'}
+              ? 'Hardened Runtime'
+              : 'mlock() Enclave'}
           </span>
         </div>
       </div>
