@@ -9,6 +9,30 @@ use subtle::ConstantTimeEq;
 use tauri::{AppHandle, Emitter};
 
 const REPO_API_LATEST: &str = "https://api.github.com/repos/p4inz-code/repose-vault/releases/latest";
+const ALLOWED_DOWNLOAD_PREFIX: &str = "https://github.com/p4inz-code/repose-vault/releases/download/";
+
+/// Strictly validate updater URLs and filename to prevent arbitrary download/execution or path traversal
+pub fn validate_update_params(
+    setup_url: &str,
+    sha256sums_url: &str,
+    setup_name: &str,
+) -> Result<(), String> {
+    if !setup_url.starts_with(ALLOWED_DOWNLOAD_PREFIX) {
+        return Err("SECURITY ALERT: Blocked untrusted update URL origin.".into());
+    }
+    if !sha256sums_url.starts_with(ALLOWED_DOWNLOAD_PREFIX) {
+        return Err("SECURITY ALERT: Blocked untrusted checksum URL origin.".into());
+    }
+    if setup_name.contains('/')
+        || setup_name.contains('\\')
+        || setup_name.contains("..")
+        || !setup_name.starts_with("Repose-Setup-")
+        || !setup_name.ends_with(".exe")
+    {
+        return Err("SECURITY ALERT: Invalid installer filename.".into());
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct UpdateCheckResult {
@@ -86,6 +110,8 @@ pub fn check_latest_release(current_version: &str) -> Result<UpdateCheckResult, 
     let mut cmd = std::process::Command::new("curl");
     cmd.args([
         "-fsSL",
+        "--proto",
+        "=https",
         "--max-time",
         "10",
         "-H",
@@ -156,6 +182,8 @@ fn curl_download_with_progress(
     let mut cmd = std::process::Command::new("curl");
     cmd.args([
         "-fsSL",
+        "--proto",
+        "=https",
         "--max-time",
         "90",
         "-o",
@@ -220,7 +248,10 @@ pub fn download_verify_and_launch(
     sha256sums_url: &str,
     setup_name: &str,
 ) -> Result<String, String> {
-    let temp_dir = std::env::temp_dir().join("repose-update");
+    validate_update_params(setup_url, sha256sums_url, setup_name)?;
+
+    let temp_dir = std::env::temp_dir().join(format!("repose-update-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&temp_dir);
     fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
 
     let sums_path = temp_dir.join("SHA256SUMS.txt");
@@ -297,5 +328,18 @@ mod tests {
         let parsed = parse_sha256sums(&sums, "Repose-Setup-1.0.1.exe").unwrap();
         assert!(verify_sha256_bytes(payload, &parsed));
         assert!(!verify_sha256_bytes(b"tampered", &parsed));
+    }
+
+    #[test]
+    fn test_update_url_and_filename_validation() {
+        let good_setup = "https://github.com/p4inz-code/repose-vault/releases/download/v1.0.4/Repose-Setup-1.0.4.exe";
+        let good_sums = "https://github.com/p4inz-code/repose-vault/releases/download/v1.0.4/SHA256SUMS.txt";
+        assert!(validate_update_params(good_setup, good_sums, "Repose-Setup-1.0.4.exe").is_ok());
+
+        // Reject untrusted origin / HTTP downgrade / path traversal
+        assert!(validate_update_params("https://evil.com/Repose-Setup-1.0.4.exe", good_sums, "Repose-Setup-1.0.4.exe").is_err());
+        assert!(validate_update_params(good_setup, "http://github.com/p4inz-code/repose-vault/releases/download/v1.0.4/SHA256SUMS.txt", "Repose-Setup-1.0.4.exe").is_err());
+        assert!(validate_update_params(good_setup, good_sums, "..\\Repose-Setup-1.0.4.exe").is_err());
+        assert!(validate_update_params(good_setup, good_sums, "evil.exe").is_err());
     }
 }

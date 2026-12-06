@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.4 — 2026-12-06
+
+Red-team security hardening release of **Repose**.
+
+### Security
+- **Strict Updater Origin & Path Validation:** `updater.rs` now enforces HTTPS (`--proto =https`), pins download origins strictly to `https://github.com/p4inz-code/repose-vault/releases/download/`, rejects `setup_name` path traversal (`/` / `\` / `..`), and uses an isolated per-process temp directory.
+- **Persistent Brute-Force Throttle:** `UnlockThrottle` now persists across restarts (`throttle.state`) so closing and reopening Repose cannot bypass exponential backoff.
+- **Unix File Permissions & Symlink Defense:** `vault_io.rs` enforces `0700` on the vault directory, `0600` on vault/temp files on macOS/Linux, and rejects symlink overwrite targets.
+- **Installer Path & Shell Metacharacter Validation:** `installer.rs` rejects relative/metacharacter-bearing install paths and guards uninstaller `cmd /C` cleanup.
+- **Archive Import Schema & Audit Hardening:** `import_vault_archive` validates imported record structure (`id`, `title`) and records an audit ledger entry.
+
 ## v1.0.3 — 2026-12-06
 
 Hardening, IPC wiring, and React lifecycle release of **Repose**.

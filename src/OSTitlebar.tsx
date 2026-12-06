@@ -151,7 +151,7 @@ export function OSTitlebar({
                 : 'bg-zinc-200/70 border-zinc-300 text-zinc-600'
             }`}
           >
-            v1.0.3
+            v1.0.4
           </span>
         </div>
 

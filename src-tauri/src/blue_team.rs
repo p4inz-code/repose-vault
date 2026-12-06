@@ -133,7 +133,7 @@ impl SecurityAuditLog {
 }
 
 /// Exponential backoff rate limiter against brute-force / automated credential stuffing
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UnlockThrottle {
     pub failed_attempts: u32,
     pub locked_until_unix: u64,
@@ -174,6 +174,27 @@ impl UnlockThrottle {
     pub fn record_success(&mut self) {
         self.failed_attempts = 0;
         self.locked_until_unix = 0;
+    }
+
+    pub fn load_from_disk(path: &std::path::Path) -> Self {
+        if let Ok(bytes) = std::fs::read(path) {
+            if let Ok(parsed) = serde_json::from_slice::<Self>(&bytes) {
+                return parsed;
+            }
+        }
+        Self::default()
+    }
+
+    pub fn save_to_disk(&self, path: &std::path::Path) -> std::io::Result<()> {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        let json = serde_json::to_vec(self)
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+        let tmp = path.with_extension("state.tmp");
+        std::fs::write(&tmp, &json)?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
     }
 }
 

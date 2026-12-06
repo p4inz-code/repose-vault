@@ -17,6 +17,11 @@ pub fn get_vault_storage_dir() -> io::Result<PathBuf> {
     if !app_dir.exists() {
         fs::create_dir_all(&app_dir)?;
     }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&app_dir, fs::Permissions::from_mode(0o700));
+    }
     Ok(app_dir)
 }
 
@@ -60,8 +65,32 @@ pub fn save_vault_atomic(vault_path: &Path, data: &[u8]) -> io::Result<()> {
 
     let tmp_path = vault_path.with_extension("repose.tmp");
 
+    // Reject symlink targets to prevent local symlink-overwrite attacks
+    if let Ok(meta) = fs::symlink_metadata(&tmp_path) {
+        if meta.file_type().is_symlink() {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Refusing to write to symlink"));
+        }
+    }
+    if let Ok(meta) = fs::symlink_metadata(vault_path) {
+        if meta.file_type().is_symlink() {
+            return Err(io::Error::new(io::ErrorKind::PermissionDenied, "Refusing to overwrite symlink"));
+        }
+    }
+
     {
+        #[cfg(unix)]
+        let mut file = {
+            use std::os::unix::fs::OpenOptionsExt;
+            fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&tmp_path)?
+        };
+        #[cfg(not(unix))]
         let mut file = File::create(&tmp_path)?;
+
         file.write_all(data)?;
         file.sync_all()?; // Force kernel write to physical block device
     }

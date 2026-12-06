@@ -53,9 +53,19 @@ fn audit_ledger_path() -> Option<PathBuf> {
     get_vault_storage_dir().ok().map(|d| d.join("audit.ledger"))
 }
 
+fn throttle_state_path() -> Option<PathBuf> {
+    get_vault_storage_dir().ok().map(|d| d.join("throttle.state"))
+}
+
 fn persist_audit(log: &SecurityAuditLog) {
     if let Some(p) = audit_ledger_path() {
         let _ = log.save_to_disk(&p);
+    }
+}
+
+fn persist_throttle(throttle: &UnlockThrottle) {
+    if let Some(p) = throttle_state_path() {
+        let _ = throttle.save_to_disk(&p);
     }
 }
 
@@ -255,7 +265,9 @@ fn unlock_vault(
         Some(k) => k,
         None => {
             let penalty = if let Ok(mut t) = state.throttle.lock() {
-                t.record_failure(ts)
+                let p = t.record_failure(ts);
+                persist_throttle(&t);
+                p
             } else {
                 0
             };
@@ -282,6 +294,7 @@ fn unlock_vault(
 
     if let Ok(mut t) = state.throttle.lock() {
         t.record_success();
+        persist_throttle(&t);
     }
     if let Ok(mut sess) = state.session.lock() {
         sess.vmk = Some(vmk);
@@ -478,11 +491,19 @@ fn import_vault_archive(
     };
 
     for item in imported {
-        let id = item.get("id").and_then(|v| v.as_str());
-        if let Some(id_str) = id {
-            if !current.iter().any(|c| c.get("id").and_then(|v| v.as_str()) == Some(id_str)) {
-                current.push(item);
-            }
+        let obj = match item.as_object() {
+            Some(o) => o,
+            None => continue,
+        };
+        let id_str = match obj.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty() && s.len() <= 128) {
+            Some(s) => s,
+            None => continue,
+        };
+        if !obj.get("title").and_then(|v| v.as_str()).is_some_and(|t| !t.is_empty()) {
+            continue;
+        }
+        if !current.iter().any(|c| c.get("id").and_then(|v| v.as_str()) == Some(id_str)) {
+            current.push(item);
         }
     }
 
@@ -493,6 +514,10 @@ fn import_vault_archive(
         let sealed = seal_vault_envelope(vmk, sess.envelope_slots.clone(), merged_json.as_bytes())
             .map_err(|e| e.to_string())?;
         save_vault_atomic(&vault_path, &sealed).map_err(|e| e.to_string())?;
+    }
+    if let Ok(mut log) = state.audit_log.lock() {
+        log.record(SecurityEventKind::VaultUnlocked, "Imported encrypted REPOSE01 archive");
+        persist_audit(&log);
     }
 
     Ok(merged_json)
@@ -562,10 +587,14 @@ pub fn run() {
 
     let mode_for_close = app_mode.clone();
 
+    let initial_throttle = throttle_state_path()
+        .map(|p| UnlockThrottle::load_from_disk(&p))
+        .unwrap_or_default();
+
     tauri::Builder::default()
         .manage(SecurityState {
             audit_log: Mutex::new(initial_log),
-            throttle: Mutex::new(UnlockThrottle::default()),
+            throttle: Mutex::new(initial_throttle),
             session: Mutex::new(ActiveSession {
                 vmk: None,
                 envelope_slots: Vec::new(),

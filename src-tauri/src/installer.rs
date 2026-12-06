@@ -113,6 +113,14 @@ pub fn perform_install(
     start_menu_shortcut: bool,
 ) -> Result<InstallResult, String> {
     let dest = PathBuf::from(dest_dir);
+    if !dest.is_absolute()
+        || dest_dir.contains('"')
+        || dest_dir.contains('&')
+        || dest_dir.contains('|')
+        || dest_dir.contains(';')
+    {
+        return Err("Invalid installation directory path.".into());
+    }
     fs::create_dir_all(&dest).map_err(|e| format!("Failed to create install folder: {}", e))?;
 
     let current_exe =
@@ -181,16 +189,20 @@ pub fn perform_uninstall(shred_vault_data: bool) -> Result<UninstallResult, Stri
     let install_dir = default_install_dir();
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let cmd = format!(
-            "ping -n 2 127.0.0.1 >nul & rmdir /s /q \"{}\"",
-            install_dir.display()
-        );
-        let _ = std::process::Command::new("cmd")
-            .args(["/C", &cmd])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn();
+        let dir_str = install_dir.display().to_string();
+        if !dir_str.contains('"')
+            && !dir_str.contains('&')
+            && !dir_str.contains('|')
+            && !dir_str.contains(';')
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x08000000;
+            let cmd = format!("ping -n 2 127.0.0.1 >nul & rmdir /s /q \"{}\"", dir_str);
+            let _ = std::process::Command::new("cmd")
+                .args(["/C", &cmd])
+                .creation_flags(CREATE_NO_WINDOW)
+                .spawn();
+        }
     }
 
     Ok(UninstallResult {
@@ -288,7 +300,7 @@ fn register_windows_uninstall(install_dir: &Path, target_exe: &Path) -> Result<(
 
     key.set_value("DisplayName", &"Repose — Airgapped Space Vault")
         .map_err(|e| e.to_string())?;
-    key.set_value("DisplayVersion", &"1.0.3")
+    key.set_value("DisplayVersion", &"1.0.4")
         .map_err(|e| e.to_string())?;
     key.set_value("Publisher", &"P4inz Interactive Labs")
         .map_err(|e| e.to_string())?;
