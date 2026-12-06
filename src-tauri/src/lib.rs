@@ -413,6 +413,56 @@ fn export_vault_archive(state: State<'_, SecurityState>) -> Result<Vec<u8>, Stri
 }
 
 #[tauri::command]
+fn import_vault_archive(
+    state: State<'_, SecurityState>,
+    archive_bytes: Vec<u8>,
+) -> Result<String, String> {
+    let plaintext = {
+        let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
+        let vmk = sess
+            .vmk
+            .as_ref()
+            .ok_or_else(|| "Vault is locked".to_string())?;
+        open_vault_envelope(&archive_bytes, vmk)
+            .map_err(|_| "Decryption failed: invalid .repose archive or mismatched master key.".to_string())?
+    };
+
+    let imported: Vec<serde_json::Value> =
+        serde_json::from_slice(&plaintext).map_err(|_| "Invalid vault payload inside archive".to_string())?;
+
+    let vault_path = get_default_vault_path().map_err(|e| e.to_string())?;
+    let mut current: Vec<serde_json::Value> = if vault_path.exists() {
+        let current_bytes = read_vault_file(&vault_path).map_err(|e| e.to_string())?;
+        let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
+        let vmk = sess.vmk.as_ref().ok_or_else(|| "Vault is locked".to_string())?;
+        let cur_plain = open_vault_envelope(&current_bytes, vmk).map_err(|e| e.to_string())?;
+        serde_json::from_slice(&cur_plain).unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+
+    for item in imported {
+        let id = item.get("id").and_then(|v| v.as_str());
+        if let Some(id_str) = id {
+            if !current.iter().any(|c| c.get("id").and_then(|v| v.as_str()) == Some(id_str)) {
+                current.push(item);
+            }
+        }
+    }
+
+    let merged_json = serde_json::to_string(&current).map_err(|e| e.to_string())?;
+    {
+        let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
+        let vmk = sess.vmk.as_ref().ok_or_else(|| "Vault is locked".to_string())?;
+        let sealed = seal_vault_envelope(vmk, sess.envelope_slots.clone(), merged_json.as_bytes())
+            .map_err(|e| e.to_string())?;
+        save_vault_atomic(&vault_path, &sealed).map_err(|e| e.to_string())?;
+    }
+
+    Ok(merged_json)
+}
+
+#[tauri::command]
 fn shred_vault_db(state: State<'_, SecurityState>) -> Result<bool, String> {
     if let Ok(mut sess) = state.session.lock() {
         if let Some(mut vmk) = sess.vmk.take() {
@@ -508,6 +558,7 @@ pub fn run() {
             check_for_updates,
             install_verified_update,
             export_vault_archive,
+            import_vault_archive,
             shred_vault_db
         ])
         .setup(move |app| {
@@ -544,6 +595,13 @@ pub fn run() {
                             }
                         }
                         "lock" => {
+                            let state = app.state::<SecurityState>();
+                            if let Ok(mut sess) = state.session.lock() {
+                                if let Some(mut vmk) = sess.vmk.take() {
+                                    vmk.zeroize();
+                                }
+                                sess.envelope_slots.clear();
+                            };
                             let _ = app.emit("repose://force-lock", ());
                         }
                         "quit" => {

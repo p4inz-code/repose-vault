@@ -668,9 +668,29 @@ export function App() {
   };
 
   // Restore encrypted .repose archive
-  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file || !activeKey) return;
+    e.target.value = '';
+    if (!file) return;
+
+    if (isTauriRuntime()) {
+      try {
+        const buf = await file.arrayBuffer();
+        const { invoke } = await import('@tauri-apps/api/core');
+        const mergedJson = await invoke<string>('import_vault_archive', {
+          archiveBytes: Array.from(new Uint8Array(buf)),
+        });
+        const merged = JSON.parse(mergedJson) as VaultItem[];
+        setItems(merged);
+        if (!selectedItemId && merged.length > 0) setSelectedItemId(merged[0].id);
+        setClipboardToast({ message: 'Encrypted .repose archive restored.', countdown: 4 });
+      } catch (err) {
+        setClipboardToast({ message: String(err), countdown: 5 });
+      }
+      return;
+    }
+
+    if (!activeKey) return;
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
@@ -692,9 +712,10 @@ export function App() {
             }
           }
           await persistItems(merged);
+          setClipboardToast({ message: 'Encrypted .repose archive restored.', countdown: 4 });
         }
       } catch {
-        alert('Decryption failed: invalid .repose archive or mismatched master key.');
+        setClipboardToast({ message: 'Decryption failed: invalid .repose archive or key.', countdown: 5 });
       }
     };
     reader.readAsText(file);

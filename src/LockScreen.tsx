@@ -29,7 +29,10 @@ export function LockScreen({
   authError,
 }: LockScreenProps) {
   // Modes: 'pin' (default 6-digit biometric style), 'password' (master passphrase), 'recovery'
-  const [authMode, setAuthMode] = useState<PasskeyType>('pin');
+  const [authMode, setAuthMode] = useState<PasskeyType>(() => {
+    const saved = localStorage.getItem('repose_auth_mode') as PasskeyType | null;
+    return saved === 'password' || saved === 'recovery' || saved === 'pin' ? saved : 'password';
+  });
   const [pinDigits, setPinDigits] = useState<string[]>([]);
   const [textPassword, setTextPassword] = useState<string>('');
   const [recoveryKey, setRecoveryKey] = useState<string>('');
@@ -319,6 +322,7 @@ export function LockScreen({
                         setIsVerifying(true);
                         try {
                           if (onCompleteSetup) {
+                            localStorage.setItem('repose_auth_mode', newPin.length === 6 ? 'pin' : 'password');
                             await onCompleteSetup(newPass, newPin || undefined, generatedRecovery);
                           } else {
                             await onAuthenticated(newPass);
