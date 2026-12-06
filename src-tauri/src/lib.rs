@@ -99,7 +99,16 @@ fn installer_run(
 }
 
 #[tauri::command]
-fn uninstaller_run(shred_vault_data: bool) -> Result<UninstallResult, String> {
+fn uninstaller_run(
+    state: State<'_, SecurityState>,
+    shred_vault_data: bool,
+) -> Result<UninstallResult, String> {
+    if let Ok(mut sess) = state.session.lock() {
+        if let Some(mut vmk) = sess.vmk.take() {
+            vmk.zeroize();
+        }
+        sess.envelope_slots.clear();
+    }
     perform_uninstall(shred_vault_data)
 }
 

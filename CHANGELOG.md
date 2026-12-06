@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.8 — 2026-12-06
+
+Deep cross-platform uninstaller & in-app uninstall redirect release of **Repose**.
+
+### Added & Fixed
+- **In-App Uninstall Redirect:** Added **Uninstall Repose** in Settings that redirects cleanly into the custom Uninstaller UI (`Cancel` returns to Settings).
+- **Complete Cross-Platform Cleanup (`perform_uninstall`):** Zeroizes RAM (`sess.vmk`) before uninstalling, reads the actual Windows `InstallLocation` (guarded to only remove verified `Repose` / `repose.exe` directories), removes desktop & Start Menu shortcuts, deletes `Uninstall\Repose`, `dev.repose.vault`, and `Repose` registry keys, wipes WebView2/WebKit/App cache & localStorage, cleans all `repose-update*` / `repose-setup*` temp files, and optionally shreds all encrypted vault data, backups, and security logs.
+
 ## v1.0.7 — 2026-12-06
 
 Unified brand identity & icon system release of **Repose**.

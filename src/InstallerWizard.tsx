@@ -20,6 +20,7 @@ interface InstallerWizardProps {
   alreadyInstalled: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onCancel?: () => void;
 }
 
 type Step = 'choose' | 'doctor' | 'installing' | 'done' | 'uninstall_confirm' | 'uninstall_done';
@@ -52,6 +53,7 @@ export function InstallerWizard({
   alreadyInstalled,
   theme,
   onToggleTheme,
+  onCancel,
 }: InstallerWizardProps) {
   const isDark = theme === 'dark';
   const [step, setStep] = useState<Step>(mode === 'uninstall' ? 'uninstall_confirm' : 'choose');
@@ -117,10 +119,21 @@ export function InstallerWizard({
   const handleUninstall = async () => {
     setErrorMessage(null);
     try {
-      const res = await tauriInvoke<{ success: boolean; message: string }>('uninstaller_run', {
-        shredVaultData,
-      });
-      setStatusMessage(res.message);
+      const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+      if (isTauri) {
+        const res = await tauriInvoke<{ success: boolean; message: string }>('uninstaller_run', {
+          shredVaultData,
+        });
+        localStorage.clear();
+        setStatusMessage(res.message);
+      } else {
+        localStorage.clear();
+        setStatusMessage(
+          shredVaultData
+            ? 'Preview: All Repose binaries, registry keys, cache, temp files, and encrypted vault wiped.'
+            : 'Preview: Repose binaries, registry keys, cache, and temp files removed (vault preserved).'
+        );
+      }
       setStep('uninstall_done');
     } catch (err) {
       setErrorMessage(String(err));
@@ -150,7 +163,7 @@ export function InstallerWizard({
               isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
             }`}
           >
-            v1.0.7 • GPL-3.0
+            v1.0.8 • GPL-3.0
           </span>
         </div>
 
@@ -366,7 +379,7 @@ export function InstallerWizard({
             <div>
               <h1 className="text-base font-semibold tracking-tight">Uninstall Repose</h1>
               <p className="text-xs opacity-60 mt-0.5">
-                Removes application binaries, shortcuts, and Windows Uninstall registration.
+                Removes binaries, shortcuts, registry keys, WebView cache, and temp files.
               </p>
             </div>
 
@@ -380,17 +393,17 @@ export function InstallerWizard({
                 <span>Encrypted Vault Data Retention</span>
               </div>
               <p className="text-[11px] opacity-60">
-                By default, your encrypted <code>vault.repose</code> database in <code>%APPDATA%\Repose</code> is preserved so you never lose passwords on reinstall.
+                By default, your encrypted <code>vault.repose</code> database is preserved so you never lose passwords on reinstall.
               </p>
               <div className="flex items-center justify-between pt-1 text-rose-400">
-                <span>Also shred encrypted vault data</span>
+                <span>Also wipe vault, backups, and security logs</span>
                 <CustomToggle checked={shredVaultData} onChange={setShredVaultData} isDark={isDark} />
               </div>
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">
               <button
-                onClick={closeInstallerWindow}
+                onClick={onCancel ?? closeInstallerWindow}
                 className={`px-3 py-1.5 rounded-lg border text-xs cursor-pointer ${
                   isDark ? 'border-zinc-800 hover:bg-zinc-900' : 'border-zinc-300 hover:bg-zinc-100'
                 }`}

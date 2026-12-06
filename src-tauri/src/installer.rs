@@ -171,13 +171,76 @@ pub fn perform_install(
     })
 }
 
-/// Removes shortcuts, Windows Uninstall registry entry, and optionally shreds vault data
+/// Clean leftover Repose temp folders/files in `temp_root` without touching unrelated files
+pub fn cleanup_temp_artifacts_in(temp_root: &Path) {
+    if let Ok(entries) = fs::read_dir(temp_root) {
+        for entry in entries.flatten() {
+            if let Some(name) = entry.file_name().to_str() {
+                if name.starts_with("repose-update")
+                    || name.starts_with("repose-setup")
+                    || name.starts_with("repose_test_")
+                {
+                    let p = entry.path();
+                    if p.is_dir() {
+                        let _ = fs::remove_dir_all(p);
+                    } else {
+                        let _ = fs::remove_file(p);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Remove WebView cache, local storage, and platform app-identifier residue
+fn cleanup_webview_and_cache_residue() {
+    let ids = ["dev.repose.vault", "Repose"];
+    for id in ids {
+        if let Some(cache) = dirs::cache_dir() {
+            let _ = fs::remove_dir_all(cache.join(id));
+        }
+        if let Some(local) = dirs::data_local_dir() {
+            let _ = fs::remove_dir_all(local.join(id));
+        }
+        if id == "dev.repose.vault" {
+            if let Some(roaming) = dirs::data_dir() {
+                let _ = fs::remove_dir_all(roaming.join(id));
+            }
+            if let Some(cfg) = dirs::config_dir() {
+                let _ = fs::remove_dir_all(cfg.join(id));
+            }
+        }
+    }
+    #[cfg(target_os = "macos")]
+    if let Some(home) = dirs::home_dir() {
+        let lib = home.join("Library");
+        let _ = fs::remove_dir_all(lib.join("WebKit").join("dev.repose.vault"));
+        let _ = fs::remove_dir_all(
+            lib.join("Saved Application State")
+                .join("dev.repose.vault.savedState"),
+        );
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(roaming) = dirs::data_dir() {
+        let _ = fs::remove_file(roaming.join("applications").join("repose.desktop"));
+    }
+}
+
+/// Removes binaries, shortcuts, Windows Uninstall & app registry keys, WebView cache, temp files, and optionally shreds vault data
 pub fn perform_uninstall(shred_vault_data: bool) -> Result<UninstallResult, String> {
+    #[cfg(windows)]
+    let install_dir = read_windows_install_location().unwrap_or_else(default_install_dir);
+    #[cfg(not(windows))]
+    let install_dir = default_install_dir();
+
     #[cfg(windows)]
     {
         remove_windows_shortcuts();
         remove_windows_uninstall_reg();
     }
+
+    cleanup_webview_and_cache_residue();
+    cleanup_temp_artifacts_in(&std::env::temp_dir());
 
     if shred_vault_data {
         if let Ok(vault_dir) = get_vault_storage_dir() {
@@ -185,12 +248,15 @@ pub fn perform_uninstall(shred_vault_data: bool) -> Result<UninstallResult, Stri
         }
     }
 
-    // Schedule self-cleanup of install directory after process exits
-    let install_dir = default_install_dir();
+    // Schedule self-cleanup of install directory after process exits (or remove app bundle on macOS)
     #[cfg(windows)]
     {
         let dir_str = install_dir.display().to_string();
-        if !dir_str.contains('"')
+        let is_repose_dir = install_dir.is_absolute()
+            && (install_dir.file_name().and_then(|n| n.to_str()) == Some("Repose")
+                || install_dir.join("repose.exe").exists());
+        if is_repose_dir
+            && !dir_str.contains('"')
             && !dir_str.contains('&')
             && !dir_str.contains('|')
             && !dir_str.contains(';')
@@ -204,13 +270,25 @@ pub fn perform_uninstall(shred_vault_data: bool) -> Result<UninstallResult, Stri
                 .spawn();
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        let app_bundle = PathBuf::from("/Applications/Repose.app");
+        if app_bundle.exists() {
+            let _ = fs::remove_dir_all(app_bundle);
+        }
+        let _ = install_dir;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        let _ = install_dir;
+    }
 
     Ok(UninstallResult {
         success: true,
         message: if shred_vault_data {
-            "Repose uninstalled and local encrypted vault data shredded.".to_string()
+            "Repose, registry keys, WebView cache, temp files, and all encrypted vault data wiped.".to_string()
         } else {
-            "Repose uninstalled. Encrypted vault data preserved in %APPDATA%\\Repose.".to_string()
+            "Repose, registry keys, cache, and temp files removed. Encrypted vault preserved in %APPDATA%\\Repose.".to_string()
         },
     })
 }
@@ -300,7 +378,7 @@ fn register_windows_uninstall(install_dir: &Path, target_exe: &Path) -> Result<(
 
     key.set_value("DisplayName", &"Repose — Airgapped Space Vault")
         .map_err(|e| e.to_string())?;
-    key.set_value("DisplayVersion", &"1.0.7")
+    key.set_value("DisplayVersion", &"1.0.8")
         .map_err(|e| e.to_string())?;
     key.set_value("Publisher", &"P4inz Interactive Labs")
         .map_err(|e| e.to_string())?;
@@ -319,9 +397,50 @@ fn register_windows_uninstall(install_dir: &Path, target_exe: &Path) -> Result<(
 }
 
 #[cfg(windows)]
+fn read_windows_install_location() -> Option<PathBuf> {
+    use winreg::enums::*;
+    use winreg::RegKey;
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let key = hkcu
+        .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Repose")
+        .ok()?;
+    let loc: String = key.get_value("InstallLocation").ok()?;
+    if loc.trim().is_empty() {
+        None
+    } else {
+        Some(PathBuf::from(loc))
+    }
+}
+
+#[cfg(windows)]
 fn remove_windows_uninstall_reg() {
     use winreg::enums::*;
     use winreg::RegKey;
     let hkcu = RegKey::predef(HKEY_CURRENT_USER);
     let _ = hkcu.delete_subkey_all("Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Repose");
+    let _ = hkcu.delete_subkey_all("Software\\dev.repose.vault");
+    let _ = hkcu.delete_subkey_all("Software\\Repose");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_cleanup_temp_artifacts_only_removes_repose_entries() {
+        let base = std::env::temp_dir().join(format!("repose_unit_cleanup_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(base.join("repose-update-999")).unwrap();
+        fs::create_dir_all(base.join("repose-setup")).unwrap();
+        fs::write(base.join("repose-update-log.txt"), b"x").unwrap();
+        fs::write(base.join("unrelated-user-file.txt"), b"keep").unwrap();
+
+        cleanup_temp_artifacts_in(&base);
+
+        assert!(!base.join("repose-update-999").exists());
+        assert!(!base.join("repose-setup").exists());
+        assert!(!base.join("repose-update-log.txt").exists());
+        assert!(base.join("unrelated-user-file.txt").exists());
+        let _ = fs::remove_dir_all(&base);
+    }
 }

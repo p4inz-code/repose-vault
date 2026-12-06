@@ -87,6 +87,7 @@ export function App() {
   const [commandQuery, setCommandQuery] = useState<string>('');
   const [confirmShred, setConfirmShred] = useState<boolean>(false);
   const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  const [uninstallRedirect, setUninstallRedirect] = useState<boolean>(false);
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
 
   // Auto-Lock Timer & OS Compatibility Preferences
@@ -732,14 +733,17 @@ export function App() {
     reader.readAsText(file);
   };
 
-  if (appModeInfo.mode === 'installer' || appModeInfo.mode === 'uninstall') {
+  if (appModeInfo.mode === 'installer' || appModeInfo.mode === 'uninstall' || uninstallRedirect) {
+    const wizardMode: 'installer' | 'uninstall' =
+      uninstallRedirect || appModeInfo.mode === 'uninstall' ? 'uninstall' : 'installer';
     return (
       <InstallerWizard
-        mode={appModeInfo.mode}
+        mode={wizardMode}
         defaultInstallDir={appModeInfo.defaultInstallDir}
         alreadyInstalled={appModeInfo.alreadyInstalled}
         theme={theme}
         onToggleTheme={toggleTheme}
+        onCancel={uninstallRedirect ? () => setUninstallRedirect(false) : undefined}
       />
     );
   }
@@ -1352,7 +1356,7 @@ export function App() {
                     if (!isTauriRuntime()) {
                       setUpdateStatus({
                         checking: false,
-                        message: 'v1.0.7 is the latest release (browser preview mode).',
+                        message: 'v1.0.8 is the latest release (browser preview mode).',
                       });
                       return;
                     }
@@ -1477,12 +1481,29 @@ export function App() {
             )}
           </div>
 
+          <div className={`p-4 rounded-lg border flex items-center justify-between gap-4 ${
+            isDark ? 'bg-zinc-900/30 border-rose-900/30' : 'bg-rose-50/50 border-rose-200'
+          }`}>
+            <div>
+              <span className="font-medium text-rose-500 block">Uninstall Repose</span>
+              <p className="opacity-50 text-[11px]">
+                Open the uninstaller to remove Repose, shortcuts, registry keys, cache, and temp files.
+              </p>
+            </div>
+            <button
+              onClick={() => setUninstallRedirect(true)}
+              className="px-3 py-1.5 rounded bg-rose-600/10 text-rose-500 border border-rose-500/20 hover:bg-rose-600/20 cursor-pointer font-medium shrink-0"
+            >
+              Uninstall App
+            </button>
+          </div>
+
           <div className={`p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] ${
             isDark ? 'bg-zinc-900/30 border-zinc-800/80 text-zinc-400' : 'bg-zinc-50 border-zinc-200 text-zinc-600'
           }`}>
             <div>
               <span className={`font-semibold block ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}>
-                Repose v1.0.7 — Created by Atharva Patil, P4inz Interactive Labs
+                Repose v1.0.8 — Created by Atharva Patil, P4inz Interactive Labs
               </span>
               <span>
                 Copyright © 2026 Atharva Patil. Free software under GNU GPL v3.0 (with §7 credit &amp; naming terms).
@@ -1507,7 +1528,7 @@ export function App() {
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
                     isDark ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
                   }`}>
-                    v1.0.7
+                    v1.0.8
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mt-0.5">
