@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.0.1 — 2026-12-06
+
+Stability, desktop restore, and UX polish release of **Repose**.
+
+### Fixed
+- **Desktop `.repose` Backup Restore:** Added `import_vault_archive` Tauri IPC command to decrypt `REPOSE01` backups with the active session `VMK`, merge entries without duplicates, and atomically persist to disk with toast feedback.
+- **System Tray Lock Zeroization:** Locking from the System Tray now zeroizes `sess.vmk` in Rust RAM before locking the UI.
+- **Auth Mode Persistence:** Remembers Passphrase vs Quick PIN selection across locks and sessions.
+- **Trash & Detail Pane Polish:** Added inline `Confirm Purge` / `Cancel` confirmation before permanent deletion and fixed stale detail-pane selection when Trash or collections are empty.
+- **UI & Docs Polish:** Fixed mid-segment wrapping on the Onboarding Step 2 Recovery Key, darkened Command Palette backdrop, added `.repose` export toast feedback, cleared all `oxlint` warnings, and aligned `README.md` with shipped behavior.
+
 ## v1.0.0 — 2026-11-27
 
 Initial public GPL-3.0 release of **Repose**.
