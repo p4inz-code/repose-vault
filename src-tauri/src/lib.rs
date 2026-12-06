@@ -628,3 +628,55 @@ pub fn run() {
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::crypto::{unwrap_vmk_slot, wrap_vmk_slot, KeySlotKind, VaultEnvelope};
+
+    #[test]
+    fn test_archive_restore_roundtrip_and_dedup() {
+        let vmk = VaultKey::generate();
+        let slot = wrap_vmk_slot(&vmk, KeySlotKind::Passphrase, "MasterPass!123")
+            .expect("slot creation failed");
+
+        let backup_items = serde_json::json!([
+            { "id": "rec-1", "title": "GitHub", "primarySecret": "s1" },
+            { "id": "rec-2", "title": "AWS", "primarySecret": "s2" }
+        ]);
+        let archive_bytes = seal_vault_envelope(
+            &vmk,
+            vec![slot],
+            backup_items.to_string().as_bytes(),
+        )
+        .expect("seal archive failed");
+
+        // Wrong VMK must be rejected
+        let wrong_vmk = VaultKey::generate();
+        assert!(open_vault_envelope(&archive_bytes, &wrong_vmk).is_err());
+
+        // Correct VMK opens archive and merges without duplicating rec-1
+        let opened = open_vault_envelope(&archive_bytes, &vmk).expect("open archive failed");
+        let imported: Vec<serde_json::Value> = serde_json::from_slice(&opened).unwrap();
+
+        let mut current: Vec<serde_json::Value> = vec![
+            serde_json::json!({ "id": "rec-1", "title": "GitHub (Updated)", "primarySecret": "s1-new" }),
+        ];
+        for item in imported {
+            if let Some(id_str) = item.get("id").and_then(|v| v.as_str()) {
+                if !current.iter().any(|c| c.get("id").and_then(|v| v.as_str()) == Some(id_str)) {
+                    current.push(item);
+                }
+            }
+        }
+        assert_eq!(current.len(), 2);
+        assert_eq!(current[0]["title"], "GitHub (Updated)");
+        assert_eq!(current[1]["id"], "rec-2");
+
+        // Verify key-slot unwrap still recovers exact VMK
+        let env: VaultEnvelope = serde_json::from_slice(&archive_bytes).unwrap();
+        let unwrapped = unwrap_vmk_slot(&env.header.slots[0], "MasterPass!123")
+            .expect("unwrap failed");
+        assert_eq!(unwrapped.as_bytes(), vmk.as_bytes());
+    }
+}

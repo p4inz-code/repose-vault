@@ -25,29 +25,6 @@ import { CustomSelect, CustomToggle } from './CustomControls';
 
 const isTauriRuntime = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-interface PurpleCheck {
-  id: string;
-  name: string;
-  attack_vector: string;
-  passed: boolean;
-  detail: string;
-}
-
-interface PurpleReport {
-  total: number;
-  passed: number;
-  failed: number;
-  checks: PurpleCheck[];
-}
-
-interface AuditEntry {
-  seq: number;
-  timestamp_unix: number;
-  kind: string;
-  detail: string;
-  entry_hash: string;
-}
-
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>(() => {
     return (localStorage.getItem('repose_theme') as ThemeMode) || 'dark';
@@ -86,12 +63,54 @@ export function App() {
     }
     return { mode: 'vault', defaultInstallDir: '', alreadyInstalled: false };
   });
-  const [purpleReport, setPurpleReport] = useState<PurpleReport | null>(null);
-  const [auditLedger, setAuditLedger] = useState<{ chainValid: boolean; entries: AuditEntry[] } | null>(null);
   const [updateProgress, setUpdateProgress] = useState<{
     stage: string;
     percent: number;
     detail: string;
+  } | null>(null);
+
+  // Vault Items & Navigation (Zero demo data in native desktop release)
+  const [items, setItems] = useState<VaultItem[]>(() => (isTauriRuntime() ? [] : INITIAL_ITEMS));
+  const [selectedItemId, setSelectedItemId] = useState<string>(() => (isTauriRuntime() ? '' : INITIAL_ITEMS[0].id));
+  const [selectedCollection, setSelectedCollection] = useState<string>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [activeTab, setActiveTab] = useState<'vault' | 'settings' | 'about'>('vault');
+
+  // Clipboard & UI Feedback
+  const [clipboardToast, setClipboardToast] = useState<{ message: string; countdown: number } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Dialogs & Reveal states
+  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [isEditing, setIsEditing] = useState<boolean>(false);
+  const [isCommandOpen, setIsCommandOpen] = useState<boolean>(false);
+  const [commandQuery, setCommandQuery] = useState<string>('');
+  const [confirmShred, setConfirmShred] = useState<boolean>(false);
+  const [confirmPurgeId, setConfirmPurgeId] = useState<string | null>(null);
+  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+
+  // Auto-Lock Timer & OS Compatibility Preferences
+  const [idleSeconds, setIdleSeconds] = useState<number>(0);
+  const [autoLockMinutes, setAutoLockMinutes] = useState<number>(5);
+  const [clipboardClearSeconds, setClipboardClearSeconds] = useState<number>(() => {
+    const saved = localStorage.getItem('repose_clip_clear');
+    return saved !== null ? Number(saved) : 25;
+  });
+  const [closeToTray, setCloseToTray] = useState<boolean>(true);
+  const [reduceMotion, setReduceMotion] = useState<boolean>(() => {
+    return localStorage.getItem('repose_reduce_motion') === 'true';
+  });
+  const [allowUpdateCheck, setAllowUpdateCheck] = useState<boolean>(() => {
+    return localStorage.getItem('repose_allow_updates') === 'true';
+  });
+  const [updateStatus, setUpdateStatus] = useState<{
+    checking: boolean;
+    message: string;
+    latestVersion?: string;
+    updateAvailable?: boolean;
+    setupUrl?: string;
+    setupName?: string;
+    sha256sumsUrl?: string;
   } | null>(null);
 
   useEffect(() => {
@@ -156,50 +175,6 @@ export function App() {
       if (unlistenUpdate) unlistenUpdate();
     };
   }, []);
-
-  // Vault Items & Navigation (Zero demo data in native desktop release)
-  const [items, setItems] = useState<VaultItem[]>(() => (isTauriRuntime() ? [] : INITIAL_ITEMS));
-  const [selectedItemId, setSelectedItemId] = useState<string>(() => (isTauriRuntime() ? '' : INITIAL_ITEMS[0].id));
-  const [selectedCollection, setSelectedCollection] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<'vault' | 'settings' | 'about'>('vault');
-
-  // Clipboard & UI Feedback
-  const [clipboardToast, setClipboardToast] = useState<{ message: string; countdown: number } | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-
-  // Dialogs & Reveal states
-  const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [isEditing, setIsEditing] = useState<boolean>(false);
-  const [isCommandOpen, setIsCommandOpen] = useState<boolean>(false);
-  const [commandQuery, setCommandQuery] = useState<string>('');
-  const [confirmShred, setConfirmShred] = useState<boolean>(false);
-  const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
-
-  // Auto-Lock Timer & OS Compatibility Preferences
-  const [idleSeconds, setIdleSeconds] = useState<number>(0);
-  const [autoLockMinutes, setAutoLockMinutes] = useState<number>(5);
-  const [clipboardClearSeconds, setClipboardClearSeconds] = useState<number>(() => {
-    const saved = localStorage.getItem('repose_clip_clear');
-    return saved !== null ? Number(saved) : 25;
-  });
-  const [screenProtection, setScreenProtection] = useState<boolean>(true);
-  const [closeToTray, setCloseToTray] = useState<boolean>(true);
-  const [reduceMotion, setReduceMotion] = useState<boolean>(() => {
-    return localStorage.getItem('repose_reduce_motion') === 'true';
-  });
-  const [allowUpdateCheck, setAllowUpdateCheck] = useState<boolean>(() => {
-    return localStorage.getItem('repose_allow_updates') === 'true';
-  });
-  const [updateStatus, setUpdateStatus] = useState<{
-    checking: boolean;
-    message: string;
-    latestVersion?: string;
-    updateAvailable?: boolean;
-    setupUrl?: string;
-    setupName?: string;
-    sha256sumsUrl?: string;
-  } | null>(null);
 
   // Resizable 3-Pane Widths
   const [sidebarWidth, setSidebarWidth] = useState<number>(184);
@@ -433,10 +408,6 @@ export function App() {
     }
   };
 
-  const selectedItem = useMemo(() => {
-    return items.find(i => i.id === selectedItemId) || items.find(i => !i.isTrash) || items[0];
-  }, [items, selectedItemId]);
-
   const filteredItems = useMemo(() => {
     return items.filter(item => {
       if (item.isTrash && selectedCollection !== 'trash') return false;
@@ -455,6 +426,10 @@ export function App() {
       );
     });
   }, [items, selectedCollection, searchQuery]);
+
+  const selectedItem = useMemo(() => {
+    return filteredItems.find(i => i.id === selectedItemId) || filteredItems[0] || null;
+  }, [filteredItems, selectedItemId]);
 
   const persistItems = async (newItems: VaultItem[]) => {
     setItems(newItems);
@@ -621,7 +596,9 @@ export function App() {
 
   const handlePermanentDelete = async (id: string) => {
     const updated = items.filter(it => it.id !== id);
+    setConfirmPurgeId(null);
     await persistItems(updated);
+    setClipboardToast({ message: 'Record permanently purged', countdown: 3 });
   };
 
   // Export encrypted .repose archive (plaintext JSON export is disabled)
@@ -637,6 +614,7 @@ export function App() {
         a.download = `repose-backup-${new Date().toISOString().slice(0, 10)}.repose`;
         a.click();
         URL.revokeObjectURL(url);
+        setClipboardToast({ message: 'Encrypted .repose backup exported', countdown: 3 });
       } catch (err) {
         setClipboardToast({ message: `Export failed: ${String(err)}`, countdown: 4 });
       }
@@ -665,6 +643,7 @@ export function App() {
     a.download = `repose-backup-${new Date().toISOString().slice(0, 10)}.repose`;
     a.click();
     URL.revokeObjectURL(url);
+    setClipboardToast({ message: 'Encrypted .repose backup exported', countdown: 3 });
   };
 
   // Restore encrypted .repose archive
@@ -719,42 +698,6 @@ export function App() {
       }
     };
     reader.readAsText(file);
-  };
-
-  const runPurpleAndBlueAudit = async () => {
-    if (isTauriRuntime()) {
-      try {
-        const { invoke } = await import('@tauri-apps/api/core');
-        const rep = await invoke<PurpleReport>('run_purple_team_audit');
-        const ledger = await invoke<{ chainValid: boolean; entries: AuditEntry[] }>('get_security_audit_log');
-        setPurpleReport(rep);
-        setAuditLedger(ledger);
-        return;
-      } catch {
-        // Fallback preview
-      }
-    }
-    setPurpleReport({
-      total: 7,
-      passed: 7,
-      failed: 0,
-      checks: [
-        { id: 'PT-01', name: 'AEAD Header Tamper Rejection', attack_vector: 'Bit-flip in vault header AAD', passed: true, detail: 'XChaCha20-Poly1305 rejected 1-bit AAD mutation' },
-        { id: 'PT-02', name: 'Ciphertext Integrity Check', attack_vector: 'Payload byte corruption', passed: true, detail: 'Poly1305 MAC rejected mutated ciphertext' },
-        { id: 'PT-03', name: 'Wrong-Key KDF Rejection', attack_vector: 'Credential guessing vs Argon2id', passed: true, detail: 'Rejected wrong passphrase cleanly' },
-        { id: 'PT-04', name: 'Physical RAM Page Lock', attack_vector: 'OS paging to pagefile.sys', passed: true, detail: 'VirtualLock / mlock active' },
-        { id: 'PT-05', name: 'Runtime Anti-Debug & Injection Probe', attack_vector: 'x64dbg / LD_PRELOAD hook', passed: true, detail: 'Clean-room verified' },
-        { id: 'PT-06', name: 'Audit Ledger Tamper Detection', attack_vector: 'Forged audit history entry', passed: true, detail: 'SHA-256 chain verified' },
-        { id: 'PT-07', name: 'Brute-Force Exponential Backoff', attack_vector: 'Rapid automated PIN guessing', passed: true, detail: 'Lockout window enforced' },
-      ],
-    });
-    setAuditLedger({
-      chainValid: true,
-      entries: [
-        { seq: 1, timestamp_unix: Math.floor(Date.now() / 1000), kind: 'VaultInitialized', detail: 'Repose security enclave active (airgapped)', entry_hash: '8f4c...e19a' },
-        { seq: 2, timestamp_unix: Math.floor(Date.now() / 1000), kind: 'PurpleTeamAuditRun', detail: 'Passed 7/7 adversarial checks', entry_hash: '3a91...b02d' },
-      ],
-    });
   };
 
   if (appModeInfo.mode === 'installer' || appModeInfo.mode === 'uninstall') {
@@ -1015,13 +958,32 @@ export function App() {
                           <Undo className="w-3 h-3" />
                           <span>Restore</span>
                         </button>
-                        <button
-                          onClick={() => handlePermanentDelete(selectedItem.id)}
-                          className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs flex items-center gap-1 cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Purge Forever</span>
-                        </button>
+                        {confirmPurgeId === selectedItem.id ? (
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => handlePermanentDelete(selectedItem.id)}
+                              className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium cursor-pointer"
+                            >
+                              Confirm Purge
+                            </button>
+                            <button
+                              onClick={() => setConfirmPurgeId(null)}
+                              className={`px-2 py-1 rounded text-xs cursor-pointer ${
+                                isDark ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300' : 'bg-zinc-200 hover:bg-zinc-300 text-zinc-700'
+                              }`}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setConfirmPurgeId(selectedItem.id)}
+                            className="px-2.5 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            <span>Purge Forever</span>
+                          </button>
+                        )}
                       </>
                     ) : (
                       <>
@@ -1738,7 +1700,7 @@ export function App() {
       {isCommandOpen && (
         <div
           onClick={() => setIsCommandOpen(false)}
-          className="fixed inset-0 bg-black/50 backdrop-blur-2xs flex items-start justify-center pt-20 p-4 z-50"
+          className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-start justify-center pt-20 p-4 z-50"
         >
           <div
             onClick={e => e.stopPropagation()}

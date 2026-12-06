@@ -264,7 +264,7 @@ export function LockScreen({
                       isDark ? 'bg-zinc-950 border-zinc-800' : 'bg-zinc-50 border-zinc-200'
                     }`}>
                       <span className="text-[11px] opacity-60 block">Emergency Recovery Key</span>
-                      <code className="text-xs font-mono block break-all select-all leading-relaxed">
+                      <code className="text-xs font-mono block break-normal select-all leading-relaxed">
                         {generatedRecovery}
                       </code>
                       <button
