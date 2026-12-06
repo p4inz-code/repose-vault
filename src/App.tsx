@@ -91,12 +91,15 @@ export function App() {
 
   // Auto-Lock Timer & OS Compatibility Preferences
   const [idleSeconds, setIdleSeconds] = useState<number>(0);
+  const idleSecondsRef = useRef<number>(0);
   const [autoLockMinutes, setAutoLockMinutes] = useState<number>(5);
   const [clipboardClearSeconds, setClipboardClearSeconds] = useState<number>(() => {
     const saved = localStorage.getItem('repose_clip_clear');
     return saved !== null ? Number(saved) : 25;
   });
-  const [closeToTray, setCloseToTray] = useState<boolean>(true);
+  const [closeToTray, setCloseToTray] = useState<boolean>(() => {
+    return localStorage.getItem('repose_close_to_tray') === 'true';
+  });
   const [reduceMotion, setReduceMotion] = useState<boolean>(() => {
     return localStorage.getItem('repose_reduce_motion') === 'true';
   });
@@ -134,6 +137,8 @@ export function App() {
         unlistenLock = await listen('repose://force-lock', () => {
           setIsLocked(true);
           setActiveKey(null);
+          setItems([]);
+          setSelectedItemId('');
           setRevealedSecrets({});
           setIsModalOpen(false);
           setIsCommandOpen(false);
@@ -225,6 +230,8 @@ export function App() {
       import('@tauri-apps/api/core')
         .then(({ invoke }) => invoke('lock_vault_ipc'))
         .catch(() => {});
+      setItems([]);
+      setSelectedItemId('');
     }
     setIsLocked(true);
     setActiveKey(null);
@@ -233,17 +240,18 @@ export function App() {
     setIsCommandOpen(false);
   };
 
-  // Timer Tick
+  // Timer Tick (1s interval without re-subscribing every render)
   useEffect(() => {
     const timer = setInterval(() => {
       if (!isLocked) {
-        setIdleSeconds(s => {
-          if (autoLockMinutes > 0 && s + 1 >= autoLockMinutes * 60) {
-            performLock();
-            return 0;
-          }
-          return s + 1;
-        });
+        idleSecondsRef.current += 1;
+        if (autoLockMinutes > 0 && idleSecondsRef.current >= autoLockMinutes * 60) {
+          idleSecondsRef.current = 0;
+          setIdleSeconds(0);
+          performLock();
+        } else {
+          setIdleSeconds(idleSecondsRef.current);
+        }
       }
 
       setClipboardToast(prev => {
@@ -257,12 +265,18 @@ export function App() {
     }, 1000);
 
     return () => clearInterval(timer);
-  });
+  }, [isLocked, autoLockMinutes]);
 
-  // Global Keyboard shortcuts
+  // Global Keyboard Shortcuts & Activity Reset
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
+    const resetIdle = () => {
+      idleSecondsRef.current = 0;
       setIdleSeconds(0);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      idleSecondsRef.current = 0;
+      setIdleSeconds(0);
+      if (isLocked) return;
 
       if (e.key === 'Escape') {
         if (isModalOpen) { setIsModalOpen(false); return; }
@@ -278,7 +292,7 @@ export function App() {
         return;
       }
 
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n' && !isLocked) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') {
         e.preventDefault();
         setIsEditing(false);
         setFormCategory('login');
@@ -300,8 +314,12 @@ export function App() {
     };
 
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  });
+    window.addEventListener('pointerdown', resetIdle);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('pointerdown', resetIdle);
+    };
+  }, [isLocked, isModalOpen, isCommandOpen, selectedCollection]);
 
   // First-time A -> B -> C Vault Creation
   const handleCompleteSetup = async (passphrase: string, quickPin?: string, recoveryKey?: string) => {
@@ -381,6 +399,8 @@ export function App() {
       } catch {
         // Ensure UI locks regardless
       }
+      setItems([]);
+      setSelectedItemId('');
     }
     setIsLocked(true);
     setActiveKey(null);
@@ -440,6 +460,7 @@ export function App() {
         await invoke('save_vault_items_ipc', { itemsJson: JSON.stringify(newItems) });
       } catch (e) {
         console.error('Failed to write encrypted REPOSE01 vault:', e);
+        setClipboardToast({ message: `Save failed: ${String(e)}`, countdown: 4 });
       }
       return;
     }
@@ -1231,7 +1252,14 @@ export function App() {
             <span className="font-medium block">Window &amp; Motion</span>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-80">Lock &amp; minimize to tray on close</span>
-              <CustomToggle checked={closeToTray} onChange={setCloseToTray} isDark={isDark} />
+              <CustomToggle
+                checked={closeToTray}
+                onChange={next => {
+                  setCloseToTray(next);
+                  localStorage.setItem('repose_close_to_tray', String(next));
+                }}
+                isDark={isDark}
+              />
             </div>
             <div className="flex items-center justify-between text-[11px]">
               <span className="opacity-80">Reduce motion</span>
@@ -1314,7 +1342,7 @@ export function App() {
                     if (!isTauriRuntime()) {
                       setUpdateStatus({
                         checking: false,
-                        message: 'v1.0.2 is the latest release (browser preview mode).',
+                        message: 'v1.0.3 is the latest release (browser preview mode).',
                       });
                       return;
                     }
@@ -1444,7 +1472,7 @@ export function App() {
           }`}>
             <div>
               <span className={`font-semibold block ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}>
-                Repose v1.0.2 — Created by Atharva Patil, P4inz Interactive Labs
+                Repose v1.0.3 — Created by Atharva Patil, P4inz Interactive Labs
               </span>
               <span>
                 Copyright © 2026 Atharva Patil. Free software under GNU GPL v3.0 (with §7 credit &amp; naming terms).
@@ -1469,7 +1497,7 @@ export function App() {
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
                     isDark ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
                   }`}>
-                    v1.0.2
+                    v1.0.3
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mt-0.5">

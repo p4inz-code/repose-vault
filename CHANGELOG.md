@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.3 — 2026-12-06
+
+Hardening, IPC wiring, and React lifecycle release of **Repose**.
+
+### Fixed
+- **Setup PIN Keydown Hijack:** Fixed global Quick PIN `keydown` listener intercepting `0–9` / `Backspace` while `needsSetup` is active or when typing in `<input>`/`<textarea>`.
+- **Vault Reset Throttle Clear:** `shred_vault_db` now resets the brute-force unlock throttle so locked-out users can initialize a fresh vault immediately.
+- **Close-to-Tray Wiring:** Wired `Lock & minimize to tray on close` in Settings (`repose_close_to_tray`, default OFF so `[X]` exits cleanly; when enabled, locks, scrubs RAM, and hides to System Tray).
+- **Lock Memory & Shortcut Hardening:** Clearing decrypted `items` from React state on lock in Tauri mode, blocking `Ctrl+K`/`Ctrl+N`/`Ctrl+L` on the LockScreen, resetting idle timer on `pointerdown`, surfacing save errors via toast, and eliminating `oxlint` / `useEffect` interval leaks.
+
 ## v1.0.2 — 2026-12-06
 
 Authentication reliability and LockScreen UX release of **Repose**.

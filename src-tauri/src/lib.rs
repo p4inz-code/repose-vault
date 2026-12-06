@@ -114,14 +114,24 @@ fn window_toggle_maximize(window: WebviewWindow) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn window_close(app: AppHandle, state: State<'_, SecurityState>) {
+fn window_close(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, SecurityState>,
+    hide_to_tray: Option<bool>,
+) {
     if let Ok(mut sess) = state.session.lock() {
         if let Some(mut vmk) = sess.vmk.take() {
             vmk.zeroize();
         }
         sess.envelope_slots.clear();
     }
-    app.exit(0);
+    if hide_to_tray.unwrap_or(false) && state.app_mode == "vault" {
+        let _ = app.emit("repose://force-lock", ());
+        let _ = window.hide();
+    } else {
+        app.exit(0);
+    }
 }
 
 #[tauri::command]
@@ -495,6 +505,9 @@ fn shred_vault_db(state: State<'_, SecurityState>) -> Result<bool, String> {
             vmk.zeroize();
         }
         sess.envelope_slots.clear();
+    }
+    if let Ok(mut throttle) = state.throttle.lock() {
+        throttle.record_success();
     }
     if let Ok(dir) = get_vault_storage_dir() {
         let _ = std::fs::remove_dir_all(dir);

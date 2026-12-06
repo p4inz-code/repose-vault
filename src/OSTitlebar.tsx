@@ -64,7 +64,9 @@ export function OSTitlebar({
   const handleClose = async () => {
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      await invoke('window_close');
+      await invoke('window_close', {
+        hideToTray: localStorage.getItem('repose_close_to_tray') === 'true',
+      });
     } catch {
       try {
         const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -149,7 +151,7 @@ export function OSTitlebar({
                 : 'bg-zinc-200/70 border-zinc-300 text-zinc-600'
             }`}
           >
-            v1.0.2
+            v1.0.3
           </span>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   ArrowRight, AlertCircle, Copy, Check, Eye, EyeOff
 } from 'lucide-react';
@@ -56,7 +56,7 @@ export function LockScreen({
   const isDark = theme === 'dark';
   const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-  const verifyAuth = async (credential: string) => {
+  const verifyAuth = useCallback(async (credential: string) => {
     setIsVerifying(true);
     setErrorMessage(null);
 
@@ -89,7 +89,7 @@ export function LockScreen({
         setPinDigits([]);
       }
     }, 320);
-  };
+  }, [authMode, onAuthenticated]);
 
   const handlePinPress = (digit: string) => {
     if (pinDigits.length < 6) {
@@ -107,9 +107,11 @@ export function LockScreen({
   };
 
   useEffect(() => {
-    if (authMode !== 'pin') return;
+    if (needsSetup || authMode !== 'pin') return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (isVerifying) return;
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (/^[0-9]$/.test(e.key)) {
         e.preventDefault();
         setPinDigits(prev => {
@@ -131,7 +133,7 @@ export function LockScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [authMode, isVerifying, needsSetup, verifyAuth]);
 
   return (
     <div className={`h-screen w-screen relative overflow-hidden select-none flex flex-col justify-between transition-colors duration-200 ${

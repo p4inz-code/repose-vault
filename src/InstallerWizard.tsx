@@ -150,7 +150,7 @@ export function InstallerWizard({
               isDark ? 'bg-zinc-900 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
             }`}
           >
-            v1.0.2 • GPL-3.0
+            v1.0.3 • GPL-3.0
           </span>
         </div>
 
