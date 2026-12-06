@@ -27,7 +27,6 @@ use installer::{
     default_install_dir, is_installed_at, perform_install, perform_uninstall, run_doctor_checks,
     DoctorCheck, InstallResult, UninstallResult,
 };
-use purple_team::{run_purple_team_suite, PurpleTeamReport};
 use vault_io::{get_default_vault_path, get_vault_storage_dir, read_vault_file, save_vault_atomic};
 
 pub struct ActiveSession {
@@ -160,6 +159,9 @@ fn unlock_vault(
     recovery_key: Option<String>,
     auth_mode: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    if credential.len() > 1024 {
+        return Err("Credential exceeds maximum length (1024 bytes).".into());
+    }
     if security_guard::is_debugger_attached() {
         if let Ok(mut log) = state.audit_log.lock() {
             log.record(
@@ -387,46 +389,6 @@ fn check_security_status(state: State<'_, SecurityState>) -> Result<serde_json::
 }
 
 #[tauri::command]
-fn run_purple_team_audit(state: State<'_, SecurityState>) -> Result<PurpleTeamReport, String> {
-    let report = run_purple_team_suite();
-    if let Ok(mut log) = state.audit_log.lock() {
-        log.record(
-            SecurityEventKind::PurpleTeamAuditRun,
-            format!("Passed {}/{} checks", report.passed, report.total),
-        );
-        persist_audit(&log);
-    }
-    Ok(report)
-}
-
-#[tauri::command]
-fn get_security_audit_log(state: State<'_, SecurityState>) -> Result<serde_json::Value, String> {
-    let log = state
-        .audit_log
-        .lock()
-        .map_err(|_| "Audit log lock poisoned".to_string())?;
-    let chain_valid = log.verify_chain().is_ok();
-    Ok(serde_json::json!({
-        "chainValid": chain_valid,
-        "entries": log.entries,
-    }))
-}
-
-#[tauri::command]
-fn set_screen_protection(window: WebviewWindow, enabled: bool) -> Result<bool, String> {
-    #[cfg(windows)]
-    {
-        if let Ok(hwnd) = window.hwnd() {
-            let success = security_guard::set_display_affinity_protection(hwnd.0 as _, enabled);
-            return Ok(success);
-        }
-    }
-    let _ = window;
-    let _ = enabled;
-    Ok(true)
-}
-
-#[tauri::command]
 fn check_for_updates() -> Result<updater::UpdateCheckResult, String> {
     updater::check_latest_release(env!("CARGO_PKG_VERSION"))
 }
@@ -632,9 +594,6 @@ pub fn run() {
             save_vault_items_ipc,
             lock_vault_ipc,
             check_security_status,
-            run_purple_team_audit,
-            get_security_audit_log,
-            set_screen_protection,
             check_for_updates,
             install_verified_update,
             export_vault_archive,

@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.0.6 — 2026-12-06
+
+Final attack-surface & DoS hardening release of **Repose**.
+
+### Security
+- **Credential Length Cap:** `unlock_vault` and `LockScreen` enforce a `1024`-byte cap on passphrases and recovery keys before Argon2id KDF derivation, preventing CPU DoS from multi-megabyte pastes.
+- **Minimized WebView IPC Surface:** Removed unused `run_purple_team_audit`, `get_security_audit_log`, and `set_screen_protection` commands from `invoke_handler!` (hardware display affinity remains enforced on window creation, and Purple Team tests remain in `cargo test`).
+
 ## v1.0.5 — 2026-12-06
 
 Vibe-Security checklist alignment & input/error hardening release of **Repose**.

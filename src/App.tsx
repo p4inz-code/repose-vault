@@ -1352,7 +1352,7 @@ export function App() {
                     if (!isTauriRuntime()) {
                       setUpdateStatus({
                         checking: false,
-                        message: 'v1.0.5 is the latest release (browser preview mode).',
+                        message: 'v1.0.6 is the latest release (browser preview mode).',
                       });
                       return;
                     }
@@ -1482,7 +1482,7 @@ export function App() {
           }`}>
             <div>
               <span className={`font-semibold block ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}>
-                Repose v1.0.5 — Created by Atharva Patil, P4inz Interactive Labs
+                Repose v1.0.6 — Created by Atharva Patil, P4inz Interactive Labs
               </span>
               <span>
                 Copyright © 2026 Atharva Patil. Free software under GNU GPL v3.0 (with §7 credit &amp; naming terms).
@@ -1507,7 +1507,7 @@ export function App() {
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
                     isDark ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
                   }`}>
-                    v1.0.5
+                    v1.0.6
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mt-0.5">

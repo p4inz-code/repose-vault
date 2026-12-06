@@ -194,6 +194,7 @@ export function LockScreen({
                       <div className="relative">
                         <input
                           type={showSetupPass ? 'text' : 'password'}
+                          maxLength={1024}
                           placeholder="At least 8 characters..."
                           value={newPass}
                           onChange={e => { setNewPass(e.target.value); setErrorMessage(null); }}
@@ -216,6 +217,7 @@ export function LockScreen({
                       <label className="text-[11px] opacity-60 block mb-1">Confirm Passphrase</label>
                       <input
                         type={showSetupPass ? 'text' : 'password'}
+                        maxLength={1024}
                         placeholder="Repeat passphrase..."
                         value={confirmPass}
                         onChange={e => { setConfirmPass(e.target.value); setErrorMessage(null); }}
@@ -478,6 +480,7 @@ export function LockScreen({
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    maxLength={1024}
                     placeholder="Enter master passphrase..."
                     value={textPassword}
                     onChange={e => { setTextPassword(e.target.value); setErrorMessage(null); }}
@@ -528,6 +531,7 @@ export function LockScreen({
               <div className="w-full space-y-3">
                 <textarea
                   rows={3}
+                  maxLength={1024}
                   placeholder="Enter 24-word recovery phrase or emergency key..."
                   value={recoveryKey}
                   onChange={e => setRecoveryKey(e.target.value)}
