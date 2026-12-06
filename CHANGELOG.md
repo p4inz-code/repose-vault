@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.0.5 — 2026-12-06
+
+Vibe-Security checklist alignment & input/error hardening release of **Repose**.
+
+### Security
+- **Input Validation & Size Caps:** `save_vault_items_ipc` validates JSON array structure and caps payload size (16 MiB); `import_vault_archive` caps archive size (16 MiB) and record count (10,000); form fields enforce bounded lengths (`title` 160, `identifier` 512, `secret` 16 KiB, `notes` 32 KiB, max 32 custom fields).
+- **Sanitized Error Responses:** Vault save/export/import IPC errors return generic user-facing messages instead of leaking internal OS paths.
+- **Automated Dependency Scanning:** Added `.github/dependabot.yml` for weekly `npm`, `cargo`, and `github-actions` security updates (`pnpm audit`: 0 vulnerabilities).
+
 ## v1.0.4 — 2026-12-06
 
 Red-team security hardening release of **Repose**.

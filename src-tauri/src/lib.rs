@@ -313,6 +313,12 @@ fn save_vault_items_ipc(
     state: State<'_, SecurityState>,
     items_json: String,
 ) -> Result<bool, String> {
+    if items_json.len() > 16 * 1024 * 1024 {
+        return Err("Vault payload exceeds maximum allowed size.".into());
+    }
+    serde_json::from_str::<Vec<serde_json::Value>>(&items_json)
+        .map_err(|_| "Invalid vault data format.".to_string())?;
+
     let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
     let vmk = sess
         .vmk
@@ -320,9 +326,9 @@ fn save_vault_items_ipc(
         .ok_or_else(|| "Vault is locked".to_string())?;
 
     let sealed = seal_vault_envelope(vmk, sess.envelope_slots.clone(), items_json.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let vault_path = get_default_vault_path().map_err(|e| e.to_string())?;
-    save_vault_atomic(&vault_path, &sealed).map_err(|e| e.to_string())?;
+        .map_err(|_| "Failed to encrypt vault payload.".to_string())?;
+    let vault_path = get_default_vault_path().map_err(|_| "Unable to resolve vault storage.".to_string())?;
+    save_vault_atomic(&vault_path, &sealed).map_err(|_| "Failed to persist encrypted vault.".to_string())?;
     Ok(true)
 }
 
@@ -452,8 +458,8 @@ fn export_vault_archive(state: State<'_, SecurityState>) -> Result<Vec<u8>, Stri
             return Err("Vault is locked".to_string());
         }
     }
-    let vault_path = get_default_vault_path().map_err(|e| e.to_string())?;
-    let bytes = read_vault_file(&vault_path).map_err(|e| e.to_string())?;
+    let vault_path = get_default_vault_path().map_err(|_| "Unable to resolve vault storage.".to_string())?;
+    let bytes = read_vault_file(&vault_path).map_err(|_| "Failed to read encrypted vault.".to_string())?;
     if let Ok(mut log) = state.audit_log.lock() {
         log.record(SecurityEventKind::BackupExported, "Exported encrypted REPOSE01 archive");
         persist_audit(&log);
@@ -466,6 +472,9 @@ fn import_vault_archive(
     state: State<'_, SecurityState>,
     archive_bytes: Vec<u8>,
 ) -> Result<String, String> {
+    if archive_bytes.len() > 16 * 1024 * 1024 {
+        return Err("Archive exceeds maximum allowed size (16 MiB).".into());
+    }
     let plaintext = {
         let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
         let vmk = sess
@@ -478,13 +487,16 @@ fn import_vault_archive(
 
     let imported: Vec<serde_json::Value> =
         serde_json::from_slice(&plaintext).map_err(|_| "Invalid vault payload inside archive".to_string())?;
+    if imported.len() > 10_000 {
+        return Err("Archive exceeds maximum record limit.".into());
+    }
 
-    let vault_path = get_default_vault_path().map_err(|e| e.to_string())?;
+    let vault_path = get_default_vault_path().map_err(|_| "Unable to resolve vault storage.".to_string())?;
     let mut current: Vec<serde_json::Value> = if vault_path.exists() {
-        let current_bytes = read_vault_file(&vault_path).map_err(|e| e.to_string())?;
+        let current_bytes = read_vault_file(&vault_path).map_err(|_| "Failed to read encrypted vault.".to_string())?;
         let sess = state.session.lock().map_err(|_| "Session lock error".to_string())?;
         let vmk = sess.vmk.as_ref().ok_or_else(|| "Vault is locked".to_string())?;
-        let cur_plain = open_vault_envelope(&current_bytes, vmk).map_err(|e| e.to_string())?;
+        let cur_plain = open_vault_envelope(&current_bytes, vmk).map_err(|_| "Failed to decrypt active vault.".to_string())?;
         serde_json::from_slice(&cur_plain).unwrap_or_default()
     } else {
         Vec::new()
