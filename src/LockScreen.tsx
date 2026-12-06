@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  ArrowRight, AlertCircle, Fingerprint, Copy, Check
+  ArrowRight, AlertCircle, Copy, Check, Eye, EyeOff
 } from 'lucide-react';
 import type { PasskeyType, ThemeMode } from './lockTypes';
 import type { OSPlatform } from './types';
@@ -13,8 +13,9 @@ interface LockScreenProps {
   os: OSPlatform;
   theme: ThemeMode;
   onToggleTheme: () => void;
-  onAuthenticated: (key: string) => Promise<void> | void;
+  onAuthenticated: (key: string, mode?: PasskeyType) => Promise<void> | void;
   onCompleteSetup?: (passphrase: string, quickPin?: string, recoveryKey?: string) => Promise<void> | void;
+  onResetVault?: () => Promise<void> | void;
   needsSetup?: boolean;
   authError?: string | null;
 }
@@ -25,6 +26,7 @@ export function LockScreen({
   onToggleTheme,
   onAuthenticated,
   onCompleteSetup,
+  onResetVault,
   needsSetup = false,
   authError,
 }: LockScreenProps) {
@@ -37,7 +39,9 @@ export function LockScreen({
   const [textPassword, setTextPassword] = useState<string>('');
   const [recoveryKey, setRecoveryKey] = useState<string>('');
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
-  const [isBiometricPrompt, setIsBiometricPrompt] = useState<boolean>(false);
+  const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [showSetupPass, setShowSetupPass] = useState<boolean>(false);
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // First-time Vault Setup (A -> B -> C)
@@ -59,7 +63,8 @@ export function LockScreen({
     const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
     if (isTauri) {
       try {
-        await onAuthenticated(credential);
+        await onAuthenticated(credential, authMode);
+        localStorage.setItem('repose_auth_mode', authMode);
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : String(err));
         setPinDigits([]);
@@ -77,7 +82,8 @@ export function LockScreen({
         credential === 'demo-master-key-123' ||
         credential.length >= 6
       ) {
-        onAuthenticated(credential);
+        localStorage.setItem('repose_auth_mode', authMode);
+        onAuthenticated(credential, authMode);
       } else {
         setErrorMessage('Authentication rejected: signature mismatch.');
         setPinDigits([]);
@@ -126,19 +132,6 @@ export function LockScreen({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   });
-
-  const handleBiometricUnlock = () => {
-    const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-    if (isTauri) {
-      setErrorMessage('OS Biometric slot not enrolled yet. Unlock with your Master Passphrase or PIN.');
-      return;
-    }
-    setIsBiometricPrompt(true);
-    setTimeout(() => {
-      setIsBiometricPrompt(false);
-      onAuthenticated('biometric-hardware-attested-session');
-    }, 900);
-  };
 
   return (
     <div className={`h-screen w-screen relative overflow-hidden select-none flex flex-col justify-between transition-colors duration-200 ${
@@ -196,21 +189,31 @@ export function LockScreen({
                   <div className="space-y-2.5">
                     <div>
                       <label className="text-[11px] opacity-60 block mb-1">Master Passphrase</label>
-                      <input
-                        type="password"
-                        placeholder="At least 8 characters..."
-                        value={newPass}
-                        onChange={e => { setNewPass(e.target.value); setErrorMessage(null); }}
-                        autoFocus
-                        className={`w-full px-3 py-2 rounded-lg border text-xs font-mono outline-hidden ${
-                          isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-black'
-                        }`}
-                      />
+                      <div className="relative">
+                        <input
+                          type={showSetupPass ? 'text' : 'password'}
+                          placeholder="At least 8 characters..."
+                          value={newPass}
+                          onChange={e => { setNewPass(e.target.value); setErrorMessage(null); }}
+                          autoFocus
+                          className={`w-full pl-3 pr-9 py-2 rounded-lg border text-xs font-mono outline-hidden ${
+                            isDark ? 'bg-zinc-950 border-zinc-800 text-white' : 'bg-white border-zinc-300 text-black'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowSetupPass(v => !v)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 cursor-pointer"
+                          title={showSetupPass ? 'Hide passphrase' : 'Show passphrase'}
+                        >
+                          {showSetupPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label className="text-[11px] opacity-60 block mb-1">Confirm Passphrase</label>
                       <input
-                        type="password"
+                        type={showSetupPass ? 'text' : 'password'}
                         placeholder="Repeat passphrase..."
                         value={confirmPass}
                         onChange={e => { setConfirmPass(e.target.value); setErrorMessage(null); }}
@@ -426,24 +429,17 @@ export function LockScreen({
                       {digit}
                     </button>
                   ))}
-                  {/* Biometric quick button */}
+                  {/* Clear PIN */}
                   <button
-                    onClick={handleBiometricUnlock}
-                    disabled={isVerifying}
-                    className={`h-11 rounded-lg flex items-center justify-center border transition-all cursor-pointer ${
+                    onClick={() => { setPinDigits([]); setErrorMessage(null); }}
+                    disabled={isVerifying || pinDigits.length === 0}
+                    className={`h-11 rounded-lg flex items-center justify-center text-[11px] font-medium border transition-all cursor-pointer disabled:opacity-30 ${
                       isDark
                         ? 'bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-800'
                         : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:text-black hover:bg-zinc-100'
                     }`}
-                    title={
-                      os === 'windows'
-                        ? 'Windows Hello Biometric'
-                        : os === 'macos'
-                        ? 'Touch ID'
-                        : 'Linux Fingerprint'
-                    }
                   >
-                    <Fingerprint className="w-4 h-4 text-emerald-500" />
+                    Clear
                   </button>
                   <button
                     onClick={() => handlePinPress('0')}
@@ -470,28 +466,6 @@ export function LockScreen({
                   </button>
                 </div>
 
-                {/* OS Biometric Unlock Button */}
-                <button
-                  onClick={handleBiometricUnlock}
-                  disabled={isVerifying || isBiometricPrompt}
-                  className={`w-full py-2 px-3 rounded-lg border text-xs font-medium flex items-center justify-center gap-2 cursor-pointer transition-colors ${
-                    isDark
-                      ? 'bg-zinc-800/50 hover:bg-zinc-800 border-zinc-700/70 text-zinc-200'
-                      : 'bg-zinc-100 hover:bg-zinc-200 border-zinc-300 text-zinc-800'
-                  }`}
-                >
-                  <Fingerprint className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>
-                    {isBiometricPrompt
-                      ? 'Verifying Biometrics...'
-                      : os === 'windows'
-                      ? 'Unlock with Windows Hello'
-                      : os === 'macos'
-                      ? 'Unlock with Touch ID'
-                      : 'Unlock with Linux fprintd'}
-                  </span>
-                </button>
-
                 {!isTauri && <p className="text-[10px] font-mono opacity-40">Demo PIN: 123456</p>}
               </div>
             )}
@@ -501,20 +475,28 @@ export function LockScreen({
               <div className="w-full space-y-3">
                 <div className="relative">
                   <input
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     placeholder="Enter master passphrase..."
                     value={textPassword}
-                    onChange={e => setTextPassword(e.target.value)}
+                    onChange={e => { setTextPassword(e.target.value); setErrorMessage(null); }}
                     onKeyDown={e => {
-                      if (e.key === 'Enter' && textPassword) verifyAuth(textPassword);
+                      if (e.key === 'Enter' && textPassword && !isVerifying) verifyAuth(textPassword);
                     }}
                     autoFocus
-                    className={`w-full px-3.5 py-2.5 rounded-lg border text-xs font-mono transition-colors outline-hidden ${
+                    className={`w-full pl-3.5 pr-9 py-2.5 rounded-lg border text-xs font-mono transition-colors outline-hidden ${
                       isDark
                         ? 'bg-zinc-950/80 border-zinc-800 text-white placeholder-zinc-600 focus:border-zinc-600'
                         : 'bg-white border-zinc-300 text-black placeholder-zinc-400 focus:border-zinc-500'
                     }`}
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 opacity-50 hover:opacity-100 cursor-pointer"
+                    title={showPassword ? 'Hide passphrase' : 'Show passphrase'}
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
                 </div>
 
                 <button
@@ -555,8 +537,8 @@ export function LockScreen({
                 />
 
                 <button
-                  onClick={() => verifyAuth(recoveryKey)}
-                  disabled={isVerifying || !recoveryKey}
+                  onClick={() => verifyAuth(recoveryKey.trim())}
+                  disabled={isVerifying || !recoveryKey.trim()}
                   className={`w-full py-2.5 rounded-lg font-medium text-xs flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 ${
                     isDark
                       ? 'bg-white hover:bg-zinc-200 text-black'
@@ -572,6 +554,44 @@ export function LockScreen({
                     </>
                   )}
                 </button>
+              </div>
+            )}
+
+            {onResetVault && (
+              <div className="pt-1 text-center">
+                {confirmReset ? (
+                  <div className="flex items-center justify-center gap-2 text-[11px]">
+                    <span className="text-rose-400">Wipe local vault &amp; start fresh?</span>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        setConfirmReset(false);
+                        setErrorMessage(null);
+                        setTextPassword('');
+                        setPinDigits([]);
+                        await onResetVault();
+                      }}
+                      className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white font-medium cursor-pointer"
+                    >
+                      Confirm Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="px-2 py-0.5 rounded opacity-60 hover:opacity-100 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmReset(true)}
+                    className="text-[11px] opacity-45 hover:opacity-90 transition-opacity cursor-pointer"
+                  >
+                    Forgot credentials? Reset &amp; create new vault
+                  </button>
+                )}
               </div>
             )}
               </>

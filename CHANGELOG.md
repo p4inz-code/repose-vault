@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.0.2 — 2026-12-06
+
+Authentication reliability and LockScreen UX release of **Repose**.
+
+### Fixed
+- **Faster & More Reliable Unlock (`unlock_vault`):** Prioritizes the active auth mode's `KeySlotKind` (`Passphrase`, `QuickPin`, or `RecoveryKey`) so valid credentials don't waste 3× Argon2id derivations, and trims/uppercases pasted Recovery Keys cleanly.
+- **Passphrase Visibility Toggle:** Added Show/Hide (`Eye`) toggles on both Onboarding Step A and Unlock `Passphrase` inputs.
+- **Removed Dead Biometric Button:** Removed the non-functional Windows Hello button from the Quick PIN screen and replaced it with a clean `Clear` keypad button.
+- **Vault Reset Recovery Option:** Added an inline 2-step `Forgot credentials? Reset & create new vault` flow on `LockScreen` so locked-out users can wipe and re-initialize cleanly.
+
 ## v1.0.1 — 2026-12-06
 
 Stability, desktop restore, and UX polish release of **Repose**.

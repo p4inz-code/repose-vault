@@ -24,10 +24,10 @@ The interface is drawn by Repose itself, so there are no clunky native dialogs, 
 
 Download the setup file for your system from the [latest release](https://github.com/p4inz-code/repose-vault/releases/latest). Every release includes a `SHA256SUMS.txt` file so you can verify the installer offline before running it.
 
-- **Windows 11 / 10 (x64):** `Repose-Setup-1.0.1.exe` (5.3 MB).  
+- **Windows 11 / 10 (x64):** `Repose-Setup-1.0.2.exe` (5.3 MB).  
   Run it. It unpacks and launches Repose's own custom setup wizard, installs **for your user only** (`%LOCALAPPDATA%\Programs\Repose`), and needs **no administrator rights**.
-- **macOS (Apple Silicon & Intel):** `Repose_1.0.1_aarch64.dmg` / `Repose_1.0.1_x64.dmg`. Open it and drag Repose to Applications.
-- **Linux (x86_64):** `Repose_1.0.1_amd64.AppImage` (`chmod +x` and run) or `Repose_1.0.1_amd64.deb`.
+- **macOS (Apple Silicon & Intel):** `Repose_1.0.2_aarch64.dmg` / `Repose_1.0.2_x64.dmg`. Open it and drag Repose to Applications.
+- **Linux (x86_64):** `Repose_1.0.2_amd64.AppImage` (`chmod +x` and run) or `Repose_1.0.2_amd64.deb`.
 
 > **Custom Uninstaller & Data Safety:** When you uninstall Repose from Windows Settings or run `repose.exe --uninstall`, the uninstaller asks whether to **keep your encrypted `vault.repose` file** in `%APPDATA%\Repose` (so you never lose your passwords on reinstall) or permanently shred it.
 
@@ -87,7 +87,7 @@ Zero network calls ever leave your machine unless you explicitly turn **Auto-Upd
 
 Everything needed is in this repository.
 
-**Prerequisites:** Node.js 20+, `pnpm`, Rust toolchain (`1.80+`), and Inno Setup 6 (on Windows to package `Repose-Setup-1.0.1.exe`).
+**Prerequisites:** Node.js 20+, `pnpm`, Rust toolchain (`1.80+`), and Inno Setup 6 (on Windows to package `Repose-Setup-1.0.2.exe`).
 
 ```powershell
 pnpm install
@@ -97,7 +97,7 @@ cd src-tauri
 cargo test
 cd ..
 
-# Build the release binary + Repose-Setup-1.0.1.exe + SHA256SUMS.txt
+# Build the release binary + Repose-Setup-1.0.2.exe + SHA256SUMS.txt
 powershell -ExecutionPolicy Bypass -File .\scripts\build-setup.ps1
 ```
 

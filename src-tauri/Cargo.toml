@@ -1,6 +1,6 @@
 [package]
 name = "repose"
-version = "1.0.1"
+version = "1.0.2"
 description = "Repose - Airgapped Personal Space Vault"
 authors = ["Atharva Patil <dev@p4inz.com>"]
 license = "GPL-3.0-only"

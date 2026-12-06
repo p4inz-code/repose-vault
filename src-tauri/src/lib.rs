@@ -138,6 +138,7 @@ fn unlock_vault(
     initial_items_json: Option<String>,
     quick_pin: Option<String>,
     recovery_key: Option<String>,
+    auth_mode: Option<String>,
 ) -> Result<serde_json::Value, String> {
     if security_guard::is_debugger_attached() {
         if let Ok(mut log) = state.audit_log.lock() {
@@ -175,7 +176,7 @@ fn unlock_vault(
                 wrap_vmk_slot(&vmk, KeySlotKind::QuickPin, &pin).map_err(|e| e.to_string())?;
             slots.push(pin_slot);
         }
-        if let Some(rec) = recovery_key.filter(|r| r.trim().len() >= 12) {
+        if let Some(rec) = recovery_key.map(|r| r.trim().to_uppercase()).filter(|r| r.len() >= 12) {
             let rec_slot =
                 wrap_vmk_slot(&vmk, KeySlotKind::RecoveryKey, &rec).map_err(|e| e.to_string())?;
             slots.push(rec_slot);
@@ -206,12 +207,37 @@ fn unlock_vault(
         "Corrupted vault envelope".to_string()
     })?;
 
-    // Attempt to unwrap VMK from any matching KeySlot
+    // Prioritize matching KeySlotKind to avoid unnecessary Argon2id derivations
+    let preferred_kind = match auth_mode.as_deref() {
+        Some("pin") => Some(KeySlotKind::QuickPin),
+        Some("password") => Some(KeySlotKind::Passphrase),
+        Some("recovery") => Some(KeySlotKind::RecoveryKey),
+        _ => None,
+    };
+
+    let mut ordered_slots: Vec<&crate::crypto::KeySlot> = Vec::with_capacity(env.header.slots.len());
+    if let Some(ref kind) = preferred_kind {
+        ordered_slots.extend(env.header.slots.iter().filter(|s| &s.kind == kind));
+        ordered_slots.extend(env.header.slots.iter().filter(|s| &s.kind != kind));
+    } else {
+        ordered_slots.extend(env.header.slots.iter());
+    }
+
+    // Attempt to unwrap VMK from matching KeySlot
     let mut unwrapped_vmk: Option<VaultKey> = None;
-    for slot in &env.header.slots {
+    for slot in ordered_slots {
         if let Ok(vmk) = unwrap_vmk_slot(slot, &credential) {
             unwrapped_vmk = Some(vmk);
             break;
+        }
+        if slot.kind == KeySlotKind::RecoveryKey {
+            let trimmed_upper = credential.trim().to_uppercase();
+            if trimmed_upper != credential {
+                if let Ok(vmk) = unwrap_vmk_slot(slot, &trimmed_upper) {
+                    unwrapped_vmk = Some(vmk);
+                    break;
+                }
+            }
         }
     }
 
@@ -678,5 +704,25 @@ mod tests {
         let unwrapped = unwrap_vmk_slot(&env.header.slots[0], "MasterPass!123")
             .expect("unwrap failed");
         assert_eq!(unwrapped.as_bytes(), vmk.as_bytes());
+    }
+
+    #[test]
+    fn test_passphrase_pin_and_trimmed_recovery_unwrap() {
+        let vmk = VaultKey::generate();
+        let pass_slot = wrap_vmk_slot(&vmk, KeySlotKind::Passphrase, "MyPass#2026!").unwrap();
+        let pin_slot = wrap_vmk_slot(&vmk, KeySlotKind::QuickPin, "246810").unwrap();
+        let rec_slot = wrap_vmk_slot(&vmk, KeySlotKind::RecoveryKey, "ABCDE-12345-FGHIJ-67890").unwrap();
+
+        let sealed = seal_vault_envelope(&vmk, vec![pass_slot, pin_slot, rec_slot], b"[]").unwrap();
+        let env: VaultEnvelope = serde_json::from_slice(&sealed).unwrap();
+
+        assert_eq!(unwrap_vmk_slot(&env.header.slots[0], "MyPass#2026!").unwrap().as_bytes(), vmk.as_bytes());
+        assert_eq!(unwrap_vmk_slot(&env.header.slots[1], "246810").unwrap().as_bytes(), vmk.as_bytes());
+        assert_eq!(
+            unwrap_vmk_slot(&env.header.slots[2], &"  abcde-12345-fghij-67890\n".trim().to_uppercase())
+                .unwrap()
+                .as_bytes(),
+            vmk.as_bytes()
+        );
     }
 }

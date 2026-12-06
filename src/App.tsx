@@ -333,12 +333,13 @@ export function App() {
   };
 
   // Authenticated through LockScreen
-  const handleAuthenticated = async (credential: string) => {
+  const handleAuthenticated = async (credential: string, authMode?: string) => {
     if (isTauriRuntime()) {
       const { invoke } = await import('@tauri-apps/api/core');
       const res = await invoke<{ itemsJson: string; initialized: boolean }>('unlock_vault', {
         credential,
         initialItemsJson: '[]',
+        authMode: authMode || null,
       });
       const loaded = JSON.parse(res.itemsJson) as VaultItem[];
       setItems(loaded);
@@ -712,6 +713,25 @@ export function App() {
     );
   }
 
+  const handleResetVault = async () => {
+    if (isTauriRuntime()) {
+      try {
+        const { invoke } = await import('@tauri-apps/api/core');
+        await invoke('shred_vault_db');
+      } catch {
+        // Ignore if vault does not exist yet
+      }
+    } else {
+      localStorage.removeItem('repose_salt');
+    }
+    localStorage.removeItem('repose_auth_mode');
+    setActiveKey(null);
+    setItems([]);
+    setSelectedItemId('');
+    setNeedsSetup(true);
+    setIsLocked(true);
+  };
+
   // Apple-grade Lock Screen
   if (isLocked) {
     return (
@@ -721,6 +741,7 @@ export function App() {
         onToggleTheme={toggleTheme}
         onAuthenticated={handleAuthenticated}
         onCompleteSetup={handleCompleteSetup}
+        onResetVault={handleResetVault}
         needsSetup={needsSetup}
       />
     );
@@ -1293,7 +1314,7 @@ export function App() {
                     if (!isTauriRuntime()) {
                       setUpdateStatus({
                         checking: false,
-                        message: 'v1.0.1 is the latest release (browser preview mode).',
+                        message: 'v1.0.2 is the latest release (browser preview mode).',
                       });
                       return;
                     }
@@ -1423,7 +1444,7 @@ export function App() {
           }`}>
             <div>
               <span className={`font-semibold block ${isDark ? 'text-zinc-200' : 'text-zinc-900'}`}>
-                Repose v1.0.1 — Created by Atharva Patil, P4inz Interactive Labs
+                Repose v1.0.2 — Created by Atharva Patil, P4inz Interactive Labs
               </span>
               <span>
                 Copyright © 2026 Atharva Patil. Free software under GNU GPL v3.0 (with §7 credit &amp; naming terms).
@@ -1448,7 +1469,7 @@ export function App() {
                   <span className={`text-[10px] px-1.5 py-0.5 rounded font-mono border ${
                     isDark ? 'bg-zinc-950 border-zinc-800 text-zinc-400' : 'bg-zinc-100 border-zinc-200 text-zinc-600'
                   }`}>
-                    v1.0.1
+                    v1.0.2
                   </span>
                 </div>
                 <p className="text-xs opacity-60 mt-0.5">
