@@ -300,7 +300,7 @@ fn register_windows_uninstall(install_dir: &Path, target_exe: &Path) -> Result<(
 
     key.set_value("DisplayName", &"Repose — Airgapped Space Vault")
         .map_err(|e| e.to_string())?;
-    key.set_value("DisplayVersion", &"1.0.6")
+    key.set_value("DisplayVersion", &"1.0.7")
         .map_err(|e| e.to_string())?;
     key.set_value("Publisher", &"P4inz Interactive Labs")
         .map_err(|e| e.to_string())?;

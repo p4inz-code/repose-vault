@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.0.7 — 2026-12-06
+
+Unified brand identity & icon system release of **Repose**.
+
+### Brand & Visuals
+- **Unified Repose Vault Arch Icon:** Replaced the default Tauri placeholder icons (`icon.ico`, `icon.icns`, `icon.png`, `32x32.png`, `128x128.png`, `Square*Logo.png`) with the official Repose Vault Arch brand mark so Windows `.exe` / Setup / Taskbar / System Tray, macOS `.dmg`, Linux `.AppImage` / `.deb`, `index.html` favicon, in-app `ReposeLogo`, and `README.md` match 1:1.
+
 ## v1.0.6 — 2026-12-06
 
 Final attack-surface & DoS hardening release of **Repose**.

@@ -29,7 +29,7 @@ $PayloadZip = "$ReleaseDir\payload.zip"
 Remove-Item -Force -ErrorAction SilentlyContinue $PayloadZip
 Compress-Archive -Path "$StageDir\*" -DestinationPath $PayloadZip -CompressionLevel Optimal
 
-Write-Host "[4/4] Compiling Repose-Setup-1.0.6.exe via Inno Setup..."
+Write-Host "[4/4] Compiling Repose-Setup-1.0.7.exe via Inno Setup..."
 $Iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
 if (-not (Test-Path $Iscc)) {
     throw "Inno Setup 6 (ISCC.exe) not found at $Iscc"
@@ -37,9 +37,9 @@ if (-not (Test-Path $Iscc)) {
 & $Iscc "$Root\packaging\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw "ISCC.exe failed" }
 
-$SetupExe = "$ReleaseDir\Repose-Setup-1.0.6.exe"
+$SetupExe = "$ReleaseDir\Repose-Setup-1.0.7.exe"
 $Hash = (Get-FileHash -Path $SetupExe -Algorithm SHA256).Hash.ToLower()
-"$Hash  Repose-Setup-1.0.6.exe" | Out-File -Encoding ascii "$ReleaseDir\SHA256SUMS.txt"
+"$Hash  Repose-Setup-1.0.7.exe" | Out-File -Encoding ascii "$ReleaseDir\SHA256SUMS.txt"
 
 Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $StageDir
 Remove-Item -Force -ErrorAction SilentlyContinue $PayloadZip

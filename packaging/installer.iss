@@ -3,7 +3,7 @@
 ; and starts Repose's OWN custom setup window (repose.exe --installer).
 
 #define AppName "Repose"
-#define AppVer "1.0.6"
+#define AppVer "1.0.7"
 
 [Setup]
 AppId={{8F3B4A12-7E91-4C05-B2D8-9E4F1A2C3B01}
