@@ -38,12 +38,12 @@ Download the setup file for your system from the [latest release](https://github
 <table>
 <tr>
 <td width="50%" align="center">
-<sub>Clean Unlock Screen (Keyboard PIN, Passphrase, Recovery &amp; Biometrics)</sub><br><br>
+<sub>Clean Unlock Screen (Keyboard PIN, Passphrase &amp; Recovery)</sub><br><br>
 <img src="assets/screenshots/lockscreen.png" alt="Repose unlock screen with Quick PIN, Passphrase, and Recovery tabs" width="100%">
 </td>
 <td width="50%" align="center">
-<sub>Cross-Platform Shell &amp; OS Security Controls</sub><br><br>
-<img src="assets/screenshots/settings-os.png" alt="Repose Settings showing Windows 11, macOS, and Linux security controls" width="100%">
+<sub>Settings, Theme &amp; Encrypted Backup Controls</sub><br><br>
+<img src="assets/screenshots/settings-os.png" alt="Repose Settings showing theme, auto-lock, clipboard clear, and encrypted backup controls" width="100%">
 </td>
 </tr>
 </table>
@@ -56,7 +56,7 @@ Download the setup file for your system from the [latest release](https://github
 - **Type Your PIN on Your Keyboard:** On the Quick PIN screen, type `0–9` directly on your keyboard (plus `Backspace` and `Escape`) or click the keypad.
 - **Auto-Clearing Clipboard:** Copying any secret clears the clipboard automatically on your chosen timer (`10s`, `25s`, `60s`, or manual).
 - **Encrypted Backups Only:** Plaintext JSON export is disabled by design. Backups export as encrypted `REPOSE01` archives.
-- **Close Means Lock:** Clicking `[X]` on the main window immediately locks the vault, scrubs keys from RAM, and minimizes to the System Tray.
+- **Clean Close & Lock:** Clicking `[X]` on the main window scrubs keys from RAM and closes Repose cleanly; use the System Tray or `Ctrl+L` to lock while staying in the background.
 
 ---
 
@@ -71,7 +71,7 @@ Repose is built security-first with **Red, Blue, and Purple Team** defenses comp
 | **Anti-Debug & RAM Pinning** | Detects `IsDebuggerPresent()`, `CheckRemoteDebuggerPresent()`, and Linux `TracerPid` to zeroize keys and lock cleanly; pins key pages in physical RAM via `VirtualLock` / `mlock()` to keep them out of swap/pagefiles. |
 | **Crash-Safe Atomic Saves** | Writes to `vault.repose.tmp`, flushes with `sync_all()`, rotates 5 rolling `.bak` snapshots, and atomically renames. |
 | **Blue Team Audit Ledger** | Every lock, unlock, failure, and security event is recorded in a local SHA-256 hash-chained `audit.ledger` with exponential-backoff brute-force throttling. |
-| **Purple Team Self-Audit** | Open **Settings → Blue & Purple Team Security Audit → Run Self-Audit** at any time to run 7 live adversarial tests (`PT-01` through `PT-07`) verifying tamper rejection, memory locking, and clean-room execution. |
+| **Purple Team Self-Audit** | Built-in Rust test suite (`PT-01` through `PT-07`) verifying AEAD header/ciphertext tamper rejection, `Argon2id` key rejection, memory locking, and brute-force throttling. |
 
 ---
 
